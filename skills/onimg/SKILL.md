@@ -224,7 +224,16 @@ onimg-agent push page <file.html> --title "..." --slug <slug> --type html \
 - `--public` 是默认值，显式写出；私有才加 `--private`（不进公开列表）。
 - **slug 冲突即停**：slug 已存在时不要硬 `push`——先判断意图：要替换正文走
   §3.4 的 `edit`；要新建就换 slug。凭缓存里的 slug 列表判断，不凭记忆。
-- 返回 `slug` / `url` 即完成，不再 `ls` 验证。
+- **HTML 本地图片自动外链化（v1.4.0+）**：`--type html` 时 CLI 会解析正文里的
+  `img src/srcset`、`link icon`、`video poster`、`source srcset` 与 CSS `url()`
+  （`<style>` 块及内联 `style`），把指向**本地已存在文件**的引用逐一上传 onimg
+  并替换为直链；外链、`data:`、`#锚点`、不存在的文件原样保留。返回的 `images`
+  字段列出每张图的 `ref` / `path` / `url`。
+  - 任一张上传失败 → 整次 push 失败（退出码 4 PARTIAL），不会产出半张图的页面；
+    修好后重跑即可。
+  - 不想外链化：加 `--no-imgs`（如 `--type html --no-imgs`），引用原样保留。
+  - 这是 page 与 proto 的关键区别：page 把图片变成直链，proto 仍是整包快照（§3.5）。
+- 返回 `slug` / `url` / `images` 即完成，不再 `ls` 验证。
 
 ### 3.4 更新文档 / HTML
 

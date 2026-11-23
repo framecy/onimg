@@ -13,11 +13,11 @@
   · 删除类操作默认 dry-run，必须显式 --yes 才执行。
 """
 
-import os, sys, json, time, base64, argparse, mimetypes, webbrowser, threading
+import os, sys, json, time, base64, argparse, mimetypes, webbrowser, threading, re
 import urllib.request, urllib.parse, urllib.error, http.server, http.client, socket, zipfile, tempfile
 from concurrent.futures import ThreadPoolExecutor
 
-AGENT_VERSION = '1.3.0'
+AGENT_VERSION = '1.4.0'
 
 EXIT_OK, EXIT_ERR, EXIT_USAGE, EXIT_AUTH, EXIT_PARTIAL = 0, 1, 2, 3, 4
 
@@ -740,6 +740,278 @@ def slugify(name):
     return ''.join(out).strip('-')[:120]
 
 
+# ── HTML 本地图片外链化 ────────────────────────────────────────────────────────
+# push page（HTML 类型）的配套能力：页面里引用的本地图片先传上 onimg，
+# 再把 HTML 里的引用替换成直链。页面本身就是完整可访问的一页，
+# 不用先手动传图、再改 HTML、再传页面。
+
+# 只认明确是图片的扩展名：onimg 的 /upload 只收图片，字体等非图片会被服务端拒
+IMG_EXTS = ('.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp', '.ico', '.avif')
+
+# 这些开头的引用已是外链 / 内联数据 / 锚点，不处理
+_EXTERNAL_PREFIX = ('http://', 'https://', '//', 'data:', 'blob:', 'javascript:', 'mailto:', '#', 'ftp:')
+
+_ATTR_PATTERNS = {
+    'src': re.compile(r'(\bsrc\s*=\s*)(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))', re.I),
+    'srcset': re.compile(r'(\bsrcset\s*=\s*)(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))', re.I),
+    'href': re.compile(r'(\bhref\s*=\s*)(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))', re.I),
+    'poster': re.compile(r'(\bposter\s*=\s*)(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))', re.I),
+    # 与其他属性保持一致：第 1 组是前缀，值在 2~4 组（_attr_val 统一跳过第 1 组）
+    'url': re.compile(r'(url\(\s*)(?:"([^"]*)"|\'([^\']*)\'|([^)]*?))\s*\)', re.I),
+}
+_IMG_TAG_RE = re.compile(r'<img\b[^>]*>', re.I)
+_SOURCE_TAG_RE = re.compile(r'<source\b[^>]*>', re.I)
+_LINK_TAG_RE = re.compile(r'<link\b[^>]*>', re.I)
+_VIDEO_TAG_RE = re.compile(r'<video\b[^>]*>', re.I)
+_STYLE_BLOCK_RE = re.compile(r'<style\b[^>]*>(.*?)</style>', re.I | re.S)
+_STYLE_ATTR_RE = re.compile(r'(\bstyle\s*=\s*)(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))', re.I)
+_REL_ATTR_RE = re.compile(r'\brel\s*=\s*(?:"([^"]*)"|\'([^\']*)\')', re.I)
+_SRCSET_ITEM_RE = re.compile(r'^(\S+)')
+
+
+def _srcset_items(raw):
+    """srcset 原始串 → [(原片段, 首段引用或 None)]，兼容逗号后带空格的写法。"""
+    out = []
+    for item in raw.split(','):
+        mm = _SRCSET_ITEM_RE.match(item.strip())
+        out.append((item, mm.group(1) if mm else None))
+    return out
+
+
+def _attr_val(m):
+    """取属性值：正则第 1 组是属性名前缀（src= 之类），值在 2~4 组（双引号/单引号/无引号）。"""
+    return next((g for g in m.groups()[1:] if g), '')
+
+
+def _is_external(ref):
+    ref = ref.strip()
+    return not ref or ref.lower().startswith(_EXTERNAL_PREFIX)
+
+
+def _resolve_img_path(ref, base_dir):
+    """HTML 引用 → 本地文件绝对路径；不是本地图片文件返回 None。"""
+    if _is_external(ref):
+        return None
+    p = os.path.normpath(os.path.join(base_dir, urllib.parse.unquote(ref)))
+    return p if os.path.isfile(p) else None
+
+
+def _lookup_url(raw, url_by_ref):
+    """按原始引用查直链；查不到时把写法归一化（./a.png vs a.png）再试。"""
+    if raw in url_by_ref:
+        return url_by_ref[raw]
+    norm = os.path.normpath(urllib.parse.unquote(raw))
+    for k, v in url_by_ref.items():
+        if os.path.normpath(urllib.parse.unquote(k)) == norm:
+            return v
+    return None
+
+
+def collect_html_images(content, base_dir):
+    """扫描 HTML 正文，收集指向本地图片文件的引用。
+
+    覆盖：<img src/srcset>、<source srcset>、<link rel=icon href>、
+    <video poster>、<style> 块与内联 style 的 CSS url()。
+    返回 [(原引用字符串, 本地绝对路径), ...]，按出现顺序、按文件去重。
+    """
+    refs = []
+    seen = set()
+
+    def add(raw):
+        raw = raw.strip()
+        if _is_external(raw):
+            return
+        ext = os.path.splitext(urllib.parse.unquote(raw))[1].lower()
+        if ext not in IMG_EXTS:
+            return
+        path = _resolve_img_path(raw, base_dir)
+        if path and path not in seen:
+            seen.add(path)
+            refs.append((raw, path))
+
+    for tag in _IMG_TAG_RE.findall(content):
+        for m in _ATTR_PATTERNS['src'].finditer(tag):
+            add(_attr_val(m))
+        for m in _ATTR_PATTERNS['srcset'].finditer(tag):
+            for _item, ref in _srcset_items(_attr_val(m)):
+                if ref:
+                    add(ref)
+    for tag in _SOURCE_TAG_RE.findall(content):
+        for m in _ATTR_PATTERNS['srcset'].finditer(tag):
+            for _item, ref in _srcset_items(_attr_val(m)):
+                if ref:
+                    add(ref)
+    for tag in _LINK_TAG_RE.findall(content):
+        rel_m = _REL_ATTR_RE.search(tag)
+        rel = (rel_m.group(1) or rel_m.group(2) or '').lower() if rel_m else ''
+        if 'icon' in rel:
+            for m in _ATTR_PATTERNS['href'].finditer(tag):
+                add(_attr_val(m))
+    for tag in _VIDEO_TAG_RE.findall(content):
+        for m in _ATTR_PATTERNS['poster'].finditer(tag):
+            add(_attr_val(m))
+    for block in _STYLE_BLOCK_RE.findall(content):
+        for m in _ATTR_PATTERNS['url'].finditer(block):
+            add(_attr_val(m))
+    for m in _STYLE_ATTR_RE.finditer(content):
+        for um in _ATTR_PATTERNS['url'].finditer(_attr_val(m)):
+            add(_attr_val(um))
+    return refs
+
+
+def replace_html_images(content, url_by_ref):
+    """把 HTML 里的本地图片引用替换为图床直链，扫描范围与 collect 一致。
+
+    保留原引号风格；返回 (新正文, 替换处数)。
+    """
+    if not url_by_ref:
+        return content, 0
+    count = [0]
+
+    def bump(new, old):
+        if new != old:
+            count[0] += 1
+        return new
+
+    def _repl_attr(m):
+        url = _lookup_url(_attr_val(m), url_by_ref)
+        if url is None:
+            return m.group(0)
+        prefix = m.group(1)
+        if m.group(2) is not None:
+            return bump(prefix + '"' + url + '"', m.group(0))
+        if m.group(3) is not None:
+            return bump(prefix + "'" + url + "'", m.group(0))
+        return bump(prefix + url, m.group(0))
+
+    def _repl_srcset(m):
+        raw = _attr_val(m)
+        items, changed = [], False
+        for item, ref in _srcset_items(raw):
+            url = _lookup_url(ref, url_by_ref) if ref else None
+            if url:
+                item = item.replace(ref, url, 1)
+                changed = True
+            items.append(item)
+        if not changed:
+            return m.group(0)
+        prefix = m.group(1)
+        joined = ','.join(items)
+        if m.group(2) is not None:
+            return bump(prefix + '"' + joined + '"', m.group(0))
+        if m.group(3) is not None:
+            return bump(prefix + "'" + joined + "'", m.group(0))
+        return bump(prefix + joined, m.group(0))
+
+    def _repl_url(m):
+        url = _lookup_url(_attr_val(m), url_by_ref)
+        if url is None:
+            return m.group(0)
+        if m.group(2) is not None:
+            return bump('url("%s")' % url, m.group(0))
+        if m.group(3) is not None:
+            return bump("url('%s')" % url, m.group(0))
+        return bump('url(%s)' % url, m.group(0))
+
+    def _sub_img(m):
+        tag = m.group(0)
+        tag = _ATTR_PATTERNS['src'].sub(_repl_attr, tag)
+        return _ATTR_PATTERNS['srcset'].sub(_repl_srcset, tag)
+
+    def _sub_source(m):
+        return _ATTR_PATTERNS['srcset'].sub(_repl_srcset, m.group(0))
+
+    def _sub_link(m):
+        tag = m.group(0)
+        rel_m = _REL_ATTR_RE.search(tag)
+        rel = (rel_m.group(1) or rel_m.group(2) or '').lower() if rel_m else ''
+        if 'icon' not in rel:
+            return tag
+        return _ATTR_PATTERNS['href'].sub(_repl_attr, tag)
+
+    def _sub_video(m):
+        return _ATTR_PATTERNS['poster'].sub(_repl_attr, m.group(0))
+
+    def _sub_style_block(m):
+        whole = m.group(0)
+        css = m.group(1)
+        if not css or 'url(' not in css.lower():
+            return whole
+        new_css = _ATTR_PATTERNS['url'].sub(_repl_url, css)
+        if new_css == css:
+            return whole
+        return whole.replace(css, new_css, 1)
+
+    def _sub_inline_style(m):
+        raw = _attr_val(m)
+        if not raw or 'url(' not in raw.lower():
+            return m.group(0)
+        new = _ATTR_PATTERNS['url'].sub(_repl_url, raw)
+        if new == raw:
+            return m.group(0)
+        prefix = m.group(1)
+        if m.group(2) is not None:
+            return bump(prefix + '"' + new + '"', m.group(0))
+        if m.group(3) is not None:
+            return bump(prefix + "'" + new + "'", m.group(0))
+        return bump(prefix + new, m.group(0))
+
+    content = _IMG_TAG_RE.sub(_sub_img, content)
+    content = _SOURCE_TAG_RE.sub(_sub_source, content)
+    content = _LINK_TAG_RE.sub(_sub_link, content)
+    content = _VIDEO_TAG_RE.sub(_sub_video, content)
+    content = _STYLE_BLOCK_RE.sub(_sub_style_block, content)
+    content = _STYLE_ATTR_RE.sub(_sub_inline_style, content)
+    return content, count[0]
+
+
+def push_page_images(args, content, base_dir):
+    """HTML 正文里引用的本地图片 → 上传 onimg → 替换引用为直链。
+
+    任一张上传失败就整体失败：页面的完整性优先，不产出引用残缺的页面。
+    返回 {'content': 新正文, 'replaced': 替换处数, 'images': [{ref, path, url}]}。
+    """
+    refs = collect_html_images(content, base_dir)
+    if not refs:
+        return {'content': content, 'replaced': 0, 'images': []}
+
+    auth_errors = []
+
+    def one(item):
+        ref, path = item
+        data = open(path, 'rb').read()
+        ctype = mimetypes.guess_type(path)[0] or 'application/octet-stream'
+        name = urllib.parse.quote(os.path.basename(path))
+        try:
+            r = api('POST', '/upload', raw=data,
+                    headers={'Content-Type': ctype, 'X-File-Name': name})
+            return ref, path, r.get('url'), None
+        except ApiError as e:
+            if e.status in (401, 403):
+                auth_errors.append(e)
+            return ref, path, None, str(e)
+
+    workers = max(1, min(getattr(args, 'concurrency', 4) or 4, 16))
+    if workers == 1 or len(refs) == 1:
+        results = [one(x) for x in refs]
+    else:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            results = list(pool.map(one, refs))
+    if auth_errors:
+        translate_error(auth_errors[0], args)
+
+    failed = [r for r in results if r[3]]
+    if failed:
+        detail = '；'.join('%s（%s）' % (r[1], r[3]) for r in failed)
+        fail(args, 'HTML 引用的本地图片上传失败：%s。页面未创建，修正后重试' % detail,
+             EXIT_PARTIAL, {'failed': [{'ref': r[0], 'path': r[1], 'error': r[3]} for r in failed]})
+
+    url_by_ref = {r[0]: r[2] for r in results}
+    new_content, replaced = replace_html_images(content, url_by_ref)
+    return {'content': new_content, 'replaced': replaced,
+            'images': [{'ref': r[0], 'path': r[1], 'url': r[2]} for r in results]}
+
+
 # ── 写操作 ───────────────────────────────────────────────────────────────────
 
 def cmd_push(args):
@@ -792,11 +1064,18 @@ def cmd_push(args):
             slug = args.slug or slugify(path)
             if not slug:
                 fail(args, '文件名无法生成 slug（没有可用字符），请显式传 --slug', EXIT_USAGE)
+            img_report = None
+            page_type = args.type or infer_type(path)
+            if page_type == 'html' and not getattr(args, 'no_imgs', False):
+                # HTML 页面：本地图片自动外链化——传图 + 替换引用，一次到位。
+                # 图片处理失败会直接 fail，不会带着残缺引用把页面创建出去。
+                img_report = push_page_images(args, content, os.path.dirname(os.path.abspath(path)) or '.')
+                content = img_report['content']
             body = {
                 'slug': slug,
                 'title': args.title or os.path.splitext(os.path.basename(path))[0],
                 'content': content,
-                'type': args.type or infer_type(path),
+                'type': page_type,
                 'isPublic': not getattr(args, 'private', False),
             }
             if args.password:
@@ -806,9 +1085,15 @@ def cmd_push(args):
             if args.group:
                 body['groupId'] = args.group
             r = api('POST', '/api/pages', body)
+            lines = ['已创建：%s  %s' % (r.get('slug'), r.get('title'))]
+            if img_report and img_report['images']:
+                lines.append('本地图片已外链化 %d 处（%d 个文件，页面内引用已替换为直链）'
+                             % (img_report['replaced'], len(img_report['images'])))
             emit(args, {'ok': True, 'slug': r.get('slug'), 'title': r.get('title'),
-                        'type': r.get('type'), 'url': load_config()['ONIMG_URL'] + '/p/' + urllib.parse.quote(slug)},
-                 ['已创建：%s  %s' % (r.get('slug'), r.get('title'))])
+                        'type': r.get('type'),
+                        'url': load_config()['ONIMG_URL'] + '/p/' + urllib.parse.quote(slug),
+                        'images': img_report['images'] if img_report else []},
+                 lines)
         guard(run_page, args)
 
     # proto：目录或 zip 一律打包成 zip 再走 /upload/proto（服务端自己解压）
@@ -1082,7 +1367,9 @@ def build_parser():
     ps.add_argument('--group', help='页面所属分组 ID')
     ps.add_argument('--public', action='store_true', help='页面公开（默认）')
     ps.add_argument('--private', action='store_true', help='页面私有（不进公开列表）')
-    ps.add_argument('--concurrency', type=int, default=4, help='push img 并发数（默认 4，1=串行；仅 img 生效）')
+    ps.add_argument('--no-imgs', dest='no_imgs', action='store_true',
+                    help='HTML 页面不自动外链化本地图片（默认会传图并替换引用）')
+    ps.add_argument('--concurrency', type=int, default=4, help='push img / HTML 外链图片的并发数（默认 4，1=串行）')
     ps.set_defaults(func=cmd_push)
 
     e = sub.add_parser('edit', help='改元数据或文档正文（标题 / 标签 / 可见性 / 密码 / 内容）', parents=[common])
