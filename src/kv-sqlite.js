@@ -106,7 +106,9 @@ export function createSqliteKv({ dbFile, db: shared } = {}) {
     },
     /** 清理已过期的 key（等价 KV 的自动过期，供 cron 调用） */
     async sweepExpired() {
-      qSweep.run(nowSec());
+      // 与 createD1Kv 同契约：返回清掉的条数（Cron 日志 / 单测都按数字用）
+      const r = qSweep.run(nowSec());
+      return Number(r?.changes ?? 0);
     },
     close() { if (own) db.close(); },
   };

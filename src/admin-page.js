@@ -1774,13 +1774,17 @@ export function renderAdminPage() {
     const btn = document.getElementById('bulkDeleteBtn');
     btn.disabled = true;
     let ok = 0, fail = 0;
+    // 只从列表里移除**真的删成功**的 key：失败的那几张要留着（并保持选中以便重试），
+    // 否则 403/网络错误的图会从界面上消失，刷新后又冒出来。
+    const removed = new Set();
     for (const k of keys) {
-      try { await doDelete(k); ok++; } catch { fail++; }
+      try { await doDelete(k); ok++; removed.add(k); } catch { fail++; }
       btn.textContent = '删除中 (' + (ok + fail) + '/' + keys.length + ')';
     }
     btn.disabled = false; btn.textContent = '批量删除';
-    allImages = allImages.filter(i => !selected.has(i.key));
-    selected.clear(); updateBulkBar(); renderGallery();
+    allImages = allImages.filter(i => !removed.has(i.key));
+    removed.forEach(k => selected.delete(k));
+    updateBulkBar(); renderGallery();
     toast(fail ? '删除完成：' + ok + ' 成功，' + fail + ' 失败' : '已删除 ' + ok + ' 张图片', fail ? 'warn' : 'success');
   });
 
@@ -1817,8 +1821,21 @@ export function renderAdminPage() {
   function handleGitem(e, key) { if (e.target.closest('button')) return; if (selected.size > 0 || e.target.closest('.checkbox')) { toggleSel(key); } else { openLightbox(key); } }
   function toggleSel(key) { if (selected.has(key)) selected.delete(key); else selected.add(key); updateBulkBar(); renderGallery(); }
   function updateBulkBar() { const n=selected.size; document.getElementById('bulkBar').className=BULK_BAR_BASE+(n?' show':''); document.getElementById('bulkCount').textContent='已选 '+n+' 张'; }
-  async function deleteSingle(key) { if (!confirm('确认删除？')) return; await doDelete(key); allImages=allImages.filter(i=>i.key!==key); selected.delete(key); updateBulkBar(); renderGallery(); toast('已删除'); }
-  async function doDelete(key) { await adminFetch('/delete/'+key, { method:'DELETE', headers:authH() }); }
+  async function deleteSingle(key) {
+    if (!confirm('确认删除？')) return;
+    try { await doDelete(key); }
+    catch (e) { toast('删除失败：' + (e && e.message ? e.message : '未知错误'), 'error'); return; }
+    allImages=allImages.filter(i=>i.key!==key); selected.delete(key); updateBulkBar(); renderGallery(); toast('已删除');
+  }
+  // 必须把失败抛出去：调用方（单删/批量/灯箱）都靠它判断成败，
+  // 否则 403/409/网络错误也会被当成「删除成功」而从列表里抹掉。
+  async function doDelete(key) {
+    const res = await adminFetch('/delete/'+key, { method:'DELETE', headers:authH() });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || ('HTTP ' + res.status));
+    }
+  }
 
   // ── 回收站（管理端视角）────────────────────────────────────────────────────
   // 复用用户端同一套 /api/trash：后端 resolveActor 认 admin token 并按角色
@@ -2122,10 +2139,10 @@ export function renderAdminPage() {
       const limits = u.isAdmin ? '<span class="text-tx-3">无限制</span>' : \`每日 \${p.dailyUploadLimit===-1?'∞':p.dailyUploadLimit} · 总量 \${p.maxTotalUploads===-1?'∞':p.maxTotalUploads}\`;
       const disabled = u.disabled ? '<span class="inline-flex items-center rounded-xs border border-red-r bg-red-g px-2 py-1 text-2xs font-semibold text-red">已禁用</span> ' : '';
       const actions = u.isAdmin ? '' : \`
-        <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx !px-2 !py-1 !text-xs" onclick="openEditUser('\${u.username}')">编辑</button>
-        <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-red-r bg-red-g px-3 py-2 text-sm font-semibold leading-tight text-red transition hover:bg-red-r !px-2 !py-1 !text-xs" onclick="deleteUser('\${u.username}')">删除</button>\`;
+        <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx !px-2 !py-1 !text-xs" onclick="openEditUser(\${jsStr(u.username)})">编辑</button>
+        <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-red-r bg-red-g px-3 py-2 text-sm font-semibold leading-tight text-red transition hover:bg-red-r !px-2 !py-1 !text-xs" onclick="deleteUser(\${jsStr(u.username)})">删除</button>\`;
       return \`<tr>
-        <td class="font-medium">\${disabled}\${u.username}</td>
+        <td class="font-medium">\${disabled}\${esc(u.username)}</td>
         <td>\${perms}</td>
         <td class="text-sm text-tx-2">\${quota}</td>
         <td class="text-sm text-tx-2">\${limits}</td>
@@ -2269,11 +2286,11 @@ export function renderAdminPage() {
       document.getElementById('smLast').textContent = data.lastAccess ? timeAgo(data.lastAccess) : '—';
       const maxV = cl[0]?.[1]??1;
       document.getElementById('countryBars').innerHTML = cl.slice(0,8).map(([cc,cnt]) =>
-        \`<div class="flex items-center gap-2 mb-1 text-sm"><span class="w-9 shrink-0 font-mono text-xs text-tx-2">\${cc}</span><div class="h-1 flex-1 rounded-xs bg-bd"><div class="h-1 rounded-xs bg-brand transition-[width] duration-[.4s]" style="width:\${(cnt/maxV*100).toFixed(1)}%"></div></div><span class="w-7 text-right text-xs text-tx-3">\${cnt}</span></div>\`
+        \`<div class="flex items-center gap-2 mb-1 text-sm"><span class="w-9 shrink-0 font-mono text-xs text-tx-2">\${esc(cc)}</span><div class="h-1 flex-1 rounded-xs bg-bd"><div class="h-1 rounded-xs bg-brand transition-[width] duration-[.4s]" style="width:\${(cnt/maxV*100).toFixed(1)}%"></div></div><span class="w-7 text-right text-xs text-tx-3">\${cnt}</span></div>\`
       ).join('') || '<span class="text-tx-3 text-sm">暂无数据</span>';
       document.getElementById('accessLogBody').innerHTML = (data.accesses ?? []).length
         ? (data.accesses ?? []).slice(0,50).map(a =>
-            \`<tr><td>\${new Date(a.ts).toLocaleString('zh-CN')}</td><td>\${a.ip}</td><td>\${a.country}</td><td>\${[a.city,a.region].filter(x=>x&&x!=='—').join(' ')}</td><td class="text-tx-3">\${a.org!=='—'?a.org:''}</td></tr>\`
+            \`<tr><td>\${new Date(a.ts).toLocaleString('zh-CN')}</td><td>\${esc(a.ip)}</td><td>\${esc(a.country)}</td><td>\${esc([a.city,a.region].filter(x=>x&&x!=='—').join(' '))}</td><td class="text-tx-3">\${a.org!=='—'?esc(a.org):''}</td></tr>\`
           ).join('')
         // 2026-11-04 起统计改为定长计数行（不再存逐条 IP/城市），明细表改为说明行
         : \`<tr><td colspan="5" class="text-tx-3 text-center py-4">\${data.count ? '现按访问次数与国家分布统计（不再记录逐条明细）' : '暂无记录'}</td></tr>\`;
@@ -2303,20 +2320,20 @@ export function renderAdminPage() {
       const cl = Object.entries(data.countries ?? {}).sort((a,b) => b[1]-a[1]);
       const maxC = cl[0]?.[1] ?? 1;
       document.getElementById('psmCountryBars').innerHTML = cl.slice(0,8).map(([cc,cnt]) =>
-        \`<div class="flex items-center gap-2 mb-1 text-sm"><span class="w-9 shrink-0 font-mono text-xs text-tx-2">\${cc}</span><div class="h-1 flex-1 rounded-xs bg-bd"><div class="h-1 rounded-xs bg-brand transition-[width] duration-[.4s]" style="width:\${(cnt/maxC*100).toFixed(1)}%"></div></div><span class="w-7 text-right text-xs text-tx-3">\${cnt}</span></div>\`
+        \`<div class="flex items-center gap-2 mb-1 text-sm"><span class="w-9 shrink-0 font-mono text-xs text-tx-2">\${esc(cc)}</span><div class="h-1 flex-1 rounded-xs bg-bd"><div class="h-1 rounded-xs bg-brand transition-[width] duration-[.4s]" style="width:\${(cnt/maxC*100).toFixed(1)}%"></div></div><span class="w-7 text-right text-xs text-tx-3">\${cnt}</span></div>\`
       ).join('') || '<span class="text-tx-3 text-sm">暂无数据</span>';
 
       // IP bars
       const il = Object.entries(data.ips ?? {}).sort((a,b) => b[1]-a[1]).slice(0,10);
       const maxI = il[0]?.[1] ?? 1;
       document.getElementById('psmIpBars').innerHTML = il.map(([ip,cnt]) =>
-        \`<div class="flex items-center gap-2 mb-1 text-sm"><span class="w-[120px] font-mono text-xs text-tx-2 shrink-0 overflow-hidden text-ellipsis">\${ip}</span><div class="h-1 flex-1 rounded-xs bg-bd"><div class="h-1 rounded-xs bg-brand transition-[width] duration-[.4s]" style="width:\${(cnt/maxI*100).toFixed(1)}%"></div></div><span class="w-7 text-right text-xs text-tx-3">\${cnt}</span></div>\`
+        \`<div class="flex items-center gap-2 mb-1 text-sm"><span class="w-[120px] font-mono text-xs text-tx-2 shrink-0 overflow-hidden text-ellipsis">\${esc(ip)}</span><div class="h-1 flex-1 rounded-xs bg-bd"><div class="h-1 rounded-xs bg-brand transition-[width] duration-[.4s]" style="width:\${(cnt/maxI*100).toFixed(1)}%"></div></div><span class="w-7 text-right text-xs text-tx-3">\${cnt}</span></div>\`
       ).join('') || '<span class="text-tx-3 text-sm">暂无数据</span>';
 
       // Access log
       document.getElementById('psmLogBody').innerHTML = (data.accesses ?? []).length
         ? (data.accesses ?? []).slice(0,50).map(a =>
-            \`<tr><td>\${new Date(a.ts).toLocaleString('zh-CN')}</td><td class="font-mono">\${a.ip}</td><td>\${a.country}</td><td>\${[a.city,a.region].filter(x=>x&&x!=='—').join(' ')}</td><td class="text-tx-3">\${a.org!=='—'?a.org:''}</td></tr>\`
+            \`<tr><td>\${new Date(a.ts).toLocaleString('zh-CN')}</td><td class="font-mono">\${esc(a.ip)}</td><td>\${esc(a.country)}</td><td>\${esc([a.city,a.region].filter(x=>x&&x!=='—').join(' '))}</td><td class="text-tx-3">\${a.org!=='—'?esc(a.org):''}</td></tr>\`
           ).join('')
         : \`<tr><td colspan="5" class="text-tx-3 text-center py-4">\${data.count ? '现按访问次数与国家分布统计（不再记录逐条明细）' : '暂无记录'}</td></tr>\`;
     } catch {
@@ -2345,11 +2362,11 @@ export function renderAdminPage() {
       const cl = Object.entries(data.countries ?? {}).sort((a,b) => b[1]-a[1]).slice(0,10);
       const maxC = cl[0]?.[1] ?? 1;
       document.getElementById('prsCountryBars').innerHTML = cl.map(([c,cnt]) =>
-        \`<div class="flex items-center gap-2 mb-1 text-sm"><span class="w-9 shrink-0 font-mono text-xs text-tx-2">\${c}</span><div class="h-1 flex-1 rounded-xs bg-bd"><div class="h-1 rounded-xs bg-brand transition-[width] duration-[.4s]" style="width:\${(cnt/maxC*100).toFixed(1)}%"></div></div><span class="w-7 text-right text-xs text-tx-3">\${cnt}</span></div>\`
+        \`<div class="flex items-center gap-2 mb-1 text-sm"><span class="w-9 shrink-0 font-mono text-xs text-tx-2">\${esc(c)}</span><div class="h-1 flex-1 rounded-xs bg-bd"><div class="h-1 rounded-xs bg-brand transition-[width] duration-[.4s]" style="width:\${(cnt/maxC*100).toFixed(1)}%"></div></div><span class="w-7 text-right text-xs text-tx-3">\${cnt}</span></div>\`
       ).join('') || '<span class="text-tx-3 text-sm">暂无数据</span>';
       document.getElementById('prsLogBody').innerHTML = (data.accesses ?? []).length
         ? (data.accesses ?? []).slice(0,50).map(a =>
-            \`<tr><td>\${new Date(a.ts).toLocaleString('zh-CN')}</td><td class="font-mono text-xs">\${a.ip}</td><td>\${a.country}</td></tr>\`
+            \`<tr><td>\${new Date(a.ts).toLocaleString('zh-CN')}</td><td class="font-mono text-xs">\${esc(a.ip)}</td><td>\${esc(a.country)}</td></tr>\`
           ).join('')
         : \`<tr><td colspan="3" class="text-tx-3 text-center py-4">\${data.count ? '现按访问次数与国家分布统计（不再记录逐条明细）' : '暂无记录'}</td></tr>\`;
     } catch {
@@ -2595,7 +2612,8 @@ export function renderAdminPage() {
 
   document.getElementById('lbDelete').addEventListener('click', async () => {
     if (!confirm('确认删除？')) return;
-    await doDelete(lbKey);
+    try { await doDelete(lbKey); }
+    catch (e) { toast('删除失败：' + (e && e.message ? e.message : '未知错误'), 'error'); return; }
     allImages = allImages.filter(i => i.key !== lbKey);
     renderGallery();
     document.getElementById('lightbox').classList.remove('show');
@@ -2877,19 +2895,19 @@ export function renderAdminPage() {
           <td class="\${checkCol}"><input type="checkbox" class="h-4 w-4 cursor-pointer accent-tx-2" data-slug="\${escAttr(p.slug)}" \${adminPageSelected.has(p.slug)?'checked':''} onchange="adminPageToggleSel(\${jsStr(p.slug)},this.checked)"></td>
           <td>
             <div class="font-medium text-sm">\${esc(p.title)}</div>
-            <div class="font-mono text-xs text-tx-3">/p/\${p.slug}</div>
+            <div class="font-mono text-xs text-tx-3">/p/\${esc(p.slug)}</div>
           </td>
           <td>\${TYPE_LABEL[p.type] || p.type}</td>
-          <td class="text-sm text-tx-2">@\${p.owner}</td>
+          <td class="text-sm text-tx-2">@\${esc(p.owner || '—')}</td>
           <td class="text-sm text-tx-2">\${p.projectId ? esc(projMap[p.projectId] || '--') : '--'}</td>
           <td class="text-sm text-tx-2">\${p.groupId ? esc(grpMap[p.groupId] || '--') : '--'}</td>
           <td>\${p.isPublic ? '<span class="text-green text-sm">公开</span>' : '<span class="text-tx-3 text-sm">私密</span>'}</td>
           <td class="text-sm text-tx-2">\${timeAgo(p.updatedAt)}</td>
           <td class="whitespace-nowrap">
-            <a href="/p/\${p.slug}" target="_blank" draggable="false" class="inline-flex min-h-7 items-center rounded-sm border border-bd bg-bg-4 px-2 py-1 text-xs font-semibold text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx no-underline" onclick="event.stopPropagation()">预览</a>
-            <button class="inline-flex min-h-7 items-center rounded-sm border border-bd bg-bg-4 px-2 py-1 text-xs font-semibold text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" onclick="event.stopPropagation();adminEditPage('\${p.slug}')">编辑</button>
-            <button class="inline-flex min-h-7 items-center rounded-sm border border-bd bg-bg-4 px-2 py-1 text-xs font-semibold text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" data-title="\${escAttr(p.title)}" onclick="event.stopPropagation();openPageStatsModal('\${p.slug}',this.dataset.title)">统计</button>
-            <button class="inline-flex min-h-7 items-center rounded-sm border border-red-r bg-red-g px-2 py-1 text-xs font-semibold text-red transition hover:bg-red-r" onclick="event.stopPropagation();adminDeletePage('\${p.slug}')">删除</button>
+            <a href="/p/\${escAttr(p.slug)}" target="_blank" draggable="false" class="inline-flex min-h-7 items-center rounded-sm border border-bd bg-bg-4 px-2 py-1 text-xs font-semibold text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx no-underline" onclick="event.stopPropagation()">预览</a>
+            <button class="inline-flex min-h-7 items-center rounded-sm border border-bd bg-bg-4 px-2 py-1 text-xs font-semibold text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" onclick="event.stopPropagation();adminEditPage(\${jsStr(p.slug)})">编辑</button>
+            <button class="inline-flex min-h-7 items-center rounded-sm border border-bd bg-bg-4 px-2 py-1 text-xs font-semibold text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" data-title="\${escAttr(p.title)}" onclick="event.stopPropagation();openPageStatsModal(\${jsStr(p.slug)},this.dataset.title)">统计</button>
+            <button class="inline-flex min-h-7 items-center rounded-sm border border-red-r bg-red-g px-2 py-1 text-xs font-semibold text-red transition hover:bg-red-r" onclick="event.stopPropagation();adminDeletePage(\${jsStr(p.slug)})">删除</button>
           </td>
         </tr>\`).join('')
       : '<tr><td colspan="10" class="text-center text-tx-3 p-6">暂无页面</td></tr>';
@@ -3593,8 +3611,12 @@ export function renderAdminPage() {
       document.getElementById('cfR2BLeft').textContent = fmtNum(Math.max(0, d.r2.classBLimit - r2b));
       applyCfQuota('cfR2BBar','cfR2BPct', r2b, d.r2.classBLimit);
 
-      document.getElementById('cfDay').textContent   = d.day;
-      document.getElementById('cfMonth').textContent = d.month;
+      // 这两个元素在额度卡片改版时已移除：直接链式取属性会抛 TypeError，
+      // 被下面的 catch 吞掉后，紧跟其后的 renderD1Usage() 就永远不执行了。
+      const cfDayEl = document.getElementById('cfDay');
+      if (cfDayEl) cfDayEl.textContent = d.day;
+      const cfMonthEl = document.getElementById('cfMonth');
+      if (cfMonthEl) cfMonthEl.textContent = d.month;
 
       // D1 的行读取/写入也来自这份，交给 D1 面板统一渲染（避免两处各写一套）
       renderD1Usage(d.d1, isCfApi);

@@ -92,7 +92,19 @@ export async function verifyUserToken(request, env) {
 
   const user = await getUser(env, payload.username);
   if (!user || user.disabled) return null;
-  return { username: payload.username, scope: normalizeScope(payload.scope), permissions: user.permissions };
+
+  // apiAccess 是账号级的 Agent/API 权限面，必须在每次校验时重新读（而不是只在登录时
+  // 读一次）：设备授权签出的 token 有效期 7 天，管理员事后把 apiAccess 改成 off 或
+  // 从 write 降成 read，已签出的 token 必须立刻跟着收窄，否则「撤销」等于没做。
+  // 只对带 scope 的 token（设备授权 / CLI / Agent）生效；网页登录不带 scope，
+  // 走历史路径，行为不变。
+  let scope = normalizeScope(payload.scope);
+  if (payload.scope === 'read' || payload.scope === 'write') {
+    const apiAccess = apiAccessOf(user.permissions);
+    if (apiAccess === 'off') return null;
+    if (apiAccess === 'read') scope = 'read';
+  }
+  return { username: payload.username, scope, permissions: user.permissions };
 }
 
 // ── User helpers ─────────────────────────────────────────────────────────────

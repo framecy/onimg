@@ -904,7 +904,11 @@ export function renderPage(env = {}) {
   }
   const TOKEN_KEY = 'onimg_token', PERM_KEY = 'onimg_perms', USER_KEY = 'onimg_user', ADMIN_KEY = 'onimg_is_admin';
   let token = localStorage.getItem(TOKEN_KEY);
-  let perms = JSON.parse(localStorage.getItem(PERM_KEY) || 'null');
+  // localStorage 里的权限快照可能被写坏（旧版本格式、手工改、磁盘截断）——
+  // 这里必须兜底：裸 JSON.parse 抛错会中断整段内联脚本，表现为页面所有按钮点不动。
+  let perms = null;
+  try { perms = JSON.parse(localStorage.getItem(PERM_KEY) || 'null'); }
+  catch { localStorage.removeItem(PERM_KEY); perms = null; }
   let username = localStorage.getItem(USER_KEY);
   let isAdminUser = localStorage.getItem(ADMIN_KEY) === '1';
   let mineItems = [], lbKey = null, editingSlug = null, userPages = [], userProjects = [], userGroups = [], vditorInst = null, userProtos = [];
@@ -1167,12 +1171,12 @@ export function renderPage(env = {}) {
       el.innerHTML = \`
         <div class="user-chip flex cursor-pointer select-none items-center gap-2 rounded-md border border-bd bg-bg-3 px-3 py-2 transition hover:border-bd-2 hover:bg-bg-4" id="userChip">
           <div class="h-2 w-2 shrink-0 rounded-full bg-green shadow-[0_0_6px_rgba(52,211,153,.5)]"></div>
-          <span class="flex-1 min-w-0 truncate text-sm font-semibold text-tx">\${username}</span>
+          <span class="flex-1 min-w-0 truncate text-sm font-semibold text-tx">\${esc(username)}</span>
           <span class="shrink-0 text-2xs text-tx-3 transition-transform duration-150 [.user-chip.open_&]:rotate-180">▾</span>
         </div>
         <div class="user-dropdown absolute inset-x-2 bottom-[calc(100%+6px)] z-[100] hidden overflow-hidden rounded-md border border-bd-2 bg-bg-3 shadow-sm [&.show]:block" id="userDropdown">
           <div class="border-b border-bd px-3 pt-3 pb-2">
-            <div class="text-md font-bold text-tx">\${username}</div>
+            <div class="text-md font-bold text-tx">\${esc(username)}</div>
             <div class="mt-1 text-xs font-medium text-tx-2">\${isAdminUser ? '管理员' : '普通用户'}</div>
           </div>
           <div class="flex flex-wrap gap-1 border-b border-bd px-3 py-2">\${buildPermBadges()}</div>
@@ -1354,12 +1358,15 @@ export function renderPage(env = {}) {
     if (!grid.children.length) skelCards(grid, 10);
     const res = await fetch('/api/gallery');
     if (!res.ok) { if (grid.querySelector('.skel-card')) grid.innerHTML = ''; return; }
-    const { items } = await res.json();
+    // 200 也可能是网关/代理返回的 HTML 错误页，或字段缺失 —— 兜底成空列表，
+    // 否则 items.length 会抛未捕获 TypeError，图库永远停在骨架屏且没有任何提示。
+    const data = await res.json().catch(() => ({}));
+    const items = Array.isArray(data.items) ? data.items : [];
     document.getElementById('pubEmpty').style.display = items.length ? 'none' : 'block';
     document.getElementById('pubGrid').innerHTML = items.map(item =>
-      \`<div class="pub-item cursor-pointer overflow-hidden rounded-md border border-bd bg-bg-3 transition hover:border-bd-2 hover:shadow-sm" onclick="openLb('\${item.key}', false, 'pub')">
-        <img class="block h-auto w-full aspect-square bg-bg-2 object-cover" src="\${location.origin}/\${item.key}" loading="lazy" onload="this.classList.add('loaded')">
-        <div class="pub-item-info px-3 py-2 font-mono text-xs font-medium text-tx-2">@\${item.owner || '—'}</div>
+      \`<div class="pub-item cursor-pointer overflow-hidden rounded-md border border-bd bg-bg-3 transition hover:border-bd-2 hover:shadow-sm" onclick="openLb(\${jsStr(item.key)}, false, 'pub')">
+        <img class="block h-auto w-full aspect-square bg-bg-2 object-cover" src="\${escAttr(location.origin + '/' + item.key)}" loading="lazy" onload="this.classList.add('loaded')">
+        <div class="pub-item-info px-3 py-2 font-mono text-xs font-medium text-tx-2">@\${esc(item.owner || '—')}</div>
       </div>\`
     ).join('');
   }

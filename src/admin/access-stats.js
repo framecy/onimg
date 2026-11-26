@@ -175,21 +175,55 @@ export async function readAllAccessStats(stats, type) {
 
   // 旧 key 先铺底（数量少、且只会越来越少）
   if (legacyPrefix) {
+    const needFetch = [];
     let cursor;
     do {
       const r = await stats.list({ prefix: legacyPrefix, cursor, limit: 1000 }).catch(() => null);
       if (!r) break;
       for (const k of r.keys ?? []) {
-        out[k.name.slice(legacyPrefix.length)] = {
-          count: Number(k.metadata?.count) || 0,
-          lastAccess: k.metadata?.lastAccess ?? null,
-        };
+        const id = k.name.slice(legacyPrefix.length);
+        const md = k.metadata;
+        if (md && Number.isFinite(Number(md.count))) {
+          out[id] = { count: Number(md.count) || 0, lastAccess: md.lastAccess ?? null };
+        } else {
+          // 迁移前的旧形态是 JSON 数组、没有 metadata：次数只能数数组长度，
+          // 光看 list 的 metadata 会一律算成 0（单条读 readAccessStats 能算对，
+          // 于是批量口径和单条口径对不上）。这里先占位、下面补读。
+          out[id] = { count: 0, lastAccess: null };
+          needFetch.push(id);
+        }
       }
       cursor = r.list_complete ? undefined : r.cursor;
     } while (cursor);
+
+    if (needFetch.length) {
+      const legacyIds = needFetch.map(id => ({ id, key: legacyAccessKey(type, id) })).filter(x => x.key);
+      if (typeof stats.getMany === 'function') {
+        // D1 / SQLite 内核路径：一次 getMany 把 N 次跨区往返压成 ceil(N/99) 次
+        const values = await stats.getMany(legacyIds.map(x => x.key), 'json').catch(() => null);
+        for (const { id, key } of legacyIds) {
+          const arr = values?.get(key);
+          if (!Array.isArray(arr) || !arr.length) continue;
+          out[id] = { count: arr.length, lastAccess: Number(arr[0]?.ts) || null };
+        }
+      } else {
+        // 纯 KV 回滚路径没有 getMany：分批并发，避免一次打出 N 个请求
+        const CHUNK = 20;
+        for (let i = 0; i < legacyIds.length; i += CHUNK) {
+          await Promise.all(legacyIds.slice(i, i + CHUNK).map(async ({ id }) => {
+            const legacy = await readLegacy(stats, type, id);
+            if (legacy) out[id] = { count: legacy.count, lastAccess: legacy.lastAccess };
+          }));
+        }
+      }
+    }
   }
 
   // 新 key 覆盖（同一 id 以新数据为准）
+  //
+  // ⚠️ 不能把新旧两个 key 相加：recordAccess 在第一次写入新 key 时会把旧 key 的
+  // count 当作基数（见 recordAccess 的 readLegacy 兜底），所以新 key 的 count
+  // **已经包含**旧 key 的数字。旧 key 按设计保留不删（回滚路径），相加就是双计。
   const prefix = `astat:${type}:`;
   let cursor;
   do {
@@ -198,9 +232,8 @@ export async function readAllAccessStats(stats, type) {
     for (const k of r.keys ?? []) {
       const id = k.name.slice(prefix.length);
       const prev = out[id];
-      const count = Number(k.metadata?.count) || 0;
       out[id] = {
-        count: count + (prev?.count ?? 0),
+        count: Number(k.metadata?.count) || 0,
         lastAccess: k.metadata?.lastAccess ?? prev?.lastAccess ?? null,
       };
     }

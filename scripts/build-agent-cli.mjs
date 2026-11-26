@@ -9,4 +9,6 @@ const out = `// 自动生成 —— 勿手改。源码：scripts/onimg-agent.py�
 export const ONIMG_AGENT_PY = ${JSON.stringify(src)};
 `;
 writeFileSync(new URL('../src/agent-cli.generated.js', import.meta.url), out);
-console.log('src/agent-cli.generated.js 已生成，', out.length, 'bytes');
+// 报字节数而不是 out.length：中文注释每个字符在 UTF-8 里占 3 字节，
+// 用 length 会把 70 KB 的产物说成 63 KB，对不上文件大小会让人以为没写全。
+console.log('src/agent-cli.generated.js 已生成，', Buffer.byteLength(out), 'bytes');

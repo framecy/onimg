@@ -196,16 +196,17 @@ describe('元数据概览：行数 / 体积 / 前缀分布', () => {
     const m = await readD1Overview(d1);
     const staging = m.byPrefix.find(p => p.prefix === 'proto:staging:');
     const proto   = m.byPrefix.find(p => p.prefix === 'proto:');
-    // proto: 是前缀包含关系：proto:staging:abc 同时以 proto: 开头，
-    // 所以 proto: 组里会算进它（2 行）。这正是为什么不能用一个 GROUP BY 分组，
-    // 而要给每个前缀各发一条 COUNT —— 否则 staging 那一行会被数两遍。
+    // proto: 是前缀包含关系：proto:staging:abc 也以 proto: 开头。宽前缀必须
+    // 排除嵌套前缀，否则 staging 那一行会被两个组各数一遍，总行数虚高。
     expect(staging?.count).toBe(1);
     expect(staging?.label).toBe('原型暂存');
-    expect(proto?.count).toBe(2);
+    expect(proto?.count).toBe(1);
 
-    // 加总口径：原型类 = 专属行数 + 被包含的 1 行 = 2，与实际存在的 2 个 key 一致
-    const protoKeys = m.byPrefix.filter(p => p.prefix === 'proto:')[0].count;
-    expect(protoKeys).toBe(2);
+    // 分布互不相交：加总等于真实存在的 key 数（12+30+4+1+1+1）
+    const sum = m.byPrefix.reduce((s, p) => s + p.count, 0);
+    expect(sum).toBe(49);
+    expect(m.totalRows).toBe(49);
+    expect(m.unknownRows).toBe(0);
   });
 
   test('体积 > 0 且随内容增长', async () => {

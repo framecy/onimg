@@ -77,10 +77,6 @@ export async function handleUpload(request, env, ctx) {
   if (!actor.isAdmin && !actor.permissions.canUpload) {
     return Response.json({ error: 'Upload permission denied' }, { status: 403 });
   }
-  if (!actor.isAdmin) {
-    const quota = await checkAndIncrementQuota(env, actor.username, actor.permissions);
-    if (!quota.allowed) return Response.json({ error: quota.reason }, { status: 429 });
-  }
 
   const config = await getUploadConfig(env);
   const allowedTypes = config.allowedTypes.split(',').map(t => t.trim());
@@ -130,6 +126,14 @@ export async function handleUpload(request, env, ctx) {
   const size = file.size;
   if (size > maxSize) {
     return Response.json({ error: `File too large (max ${(maxSize/1048576).toFixed(0)}MB)` }, { status: 413 });
+  }
+
+  // 配额在「确定这次能落盘」之后才扣：415（类型不允许）、413（超出大小）这类必然
+  // 失败的请求不该消耗额度。此前扣减排在解析与校验之前，被拒一次就永久吃掉一个额度
+  // —— dailyUploadLimit=1 的账号先传个 txt 被 415，再传正确的图片仍然 429。
+  if (!actor.isAdmin) {
+    const quota = await checkAndIncrementQuota(env, actor.username, actor.permissions);
+    if (!quota.allowed) return Response.json({ error: quota.reason }, { status: 429 });
   }
 
   const ext = file.type.split('/')[1].replace('jpeg','jpg').replace('svg+xml','svg');

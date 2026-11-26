@@ -1,27 +1,8 @@
 import { renderMarkdown, extractHeadings } from './markdown.js';
 import { bumpDaily } from '../admin/dailyStats.js';
 import { recordAccess } from '../admin/access-stats.js';
-
-// ── HTTP 缓存小工具 (仅服务层) ────────────────────────────────────────────────
-/** FNV-1a 32 位摘要 → ETag */
-function shortEtag(text) {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return `"${(h >>> 0).toString(16)}-${text.length.toString(16)}"`;
-}
-/** If-None-Match 命中 → 304（无 body）。RFC 9110 兼容列表匹配。 */
-function ifNotModified(request, etag) {
-  const inm = request?.headers?.get('If-None-Match');
-  if (!inm || !etag) return null;
-  const tags = inm.split(',').map(s => s.trim());
-  if (tags.includes(etag) || tags.includes('*')) {
-    return new Response(null, { status: 304, headers: { ETag: etag } });
-  }
-  return null;
-}
+// ETag / 304 统一走公共实现（支持 W/ 弱比较、列表、`*`，并回带 Cache-Control）
+import { shortEtag, notModified } from '../http-cache.js';
 
 export async function servePage(env, slug, ctx, request) {
   const page = await env.STATS.get('page:' + slug, 'json');
@@ -32,7 +13,10 @@ export async function servePage(env, slug, ctx, request) {
     const url = new URL(request.url);
     const urlPwd = url.searchParams.get('pwd');
     const cookies = parseCookies(request.headers.get('Cookie') || '');
-    const cookieName = 'onimg_p_' + slug.replace(/[^a-zA-Z0-9]/g, '_');
+    // cookie 名：只含 [A-Za-z0-9_] 的 slug 直接用（保持既有 cookie 有效）；
+    // 其余用摘要，避免把非法字符一律替换成 _ 导致 a/b 与 a-b 共用 onimg_p_a_b
+    // —— 知道其中一个密码就能读另一个（同密码时）。
+    const cookieName = 'onimg_p_' + (/^[A-Za-z0-9_]+$/.test(slug) ? slug : slugDigest(slug));
     if (urlPwd !== null) {
       if (urlPwd !== page.accessPassword) return servePasswordPrompt(slug, page, true);
       const cleanUrl = url.origin + url.pathname;
@@ -67,7 +51,10 @@ export async function servePage(env, slug, ctx, request) {
     && !request.headers.get('Cookie')
     && !request.headers.get('Authorization');
 
-  const cacheKey = shared ? new Request(request.url.split('?')[0], { method: 'GET' }) : null;
+  // 缓存键必须与清理 / 重暖（manage.js purgePageCache、refreshPageStatic）用同一种拼法：
+  // /p/<encodeURIComponent(slug)>。此前直接用 request.url，含 '/' 的 slug（如 docs/intro）
+  // 存成 /p/docs/intro，而清理删的是 /p/docs%2Fintro —— 删不掉，编辑后旧版最长留 1 小时。
+  const cacheKey = shared ? pageCacheRequest(request.url, slug) : null;
   if (cacheKey) {
     const hit = await cache.match(cacheKey);
     if (hit) {
@@ -93,13 +80,21 @@ export async function servePage(env, slug, ctx, request) {
   const CACHEABLE = 'public, max-age=3600, stale-while-revalidate=86400';
   const PLAIN     = 'public, max-age=0, must-revalidate';
 
+  // 私有 / 密码页必须 private, no-store：宣告 public 等于允许中间缓存保存
+  // 一份受访问控制保护的内容（max-age=0 只是要求回源校验，不是不能存）。
+  const cacheControl = page.isPublic ? (shared ? CACHEABLE : PLAIN) : 'private, no-store';
+
   if (isHtml) {
-    const res = serveHtmlPage(page);
-    const etag = shortEtag(res.body?.toString() ?? '');
-    const notMod = ifNotModified(request, etag);
-    if (notMod) return notMod;
+    const res = serveHtmlPage(page, cacheControl);
+    // ETag 必须由内容算出来：Response.body 是 ReadableStream，它 .toString() 只会得到
+    // "[object ReadableStream]" —— 所有 HTML 页共用同一个假 ETag，且响应里根本没带 ETag
+    // 头（永远无法真 304），却可能把「内容已变」的旧缓存判成未修改。
+    const etag = shortEtag(`${page.title ?? ''}\u0000${page.content ?? ''}`);
+    res.headers.set('ETag', etag);
     // HTML 页的可缓存性同样受上面的 shared 约束
-    if (shared) res.headers.set('Cache-Control', CACHEABLE);
+    res.headers.set('Cache-Control', cacheControl);
+    const notMod = notModified(request, etag, res.headers);
+    if (notMod) return notMod;
     if (cacheKey) storeInEdgeCache(cache, cacheKey, res, ctx);
     return res;
   }
@@ -108,17 +103,28 @@ export async function servePage(env, slug, ctx, request) {
   const headings = extractHeadings(page.content);
   let html = renderMdPage(page, body, headings);
   const etag = shortEtag(html);
-  const notMod = ifNotModified(request, etag);
-  if (notMod) return notMod;
-  const res = new Response(html, {
-    headers: {
-      'Content-Type': 'text/html; charset=utf-8',
-      'Cache-Control': shared ? CACHEABLE : PLAIN,
-      'ETag': etag,
-    },
+  const headers = new Headers({
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': cacheControl,
+    'ETag': etag,
   });
+  // 传 Headers 而不是普通对象：304 由 notModified 生成，需要带上 Cache-Control
+  const notMod = notModified(request, etag, headers);
+  if (notMod) return notMod;
+  const res = new Response(html, { headers });
   if (cacheKey) storeInEdgeCache(cache, cacheKey, res, ctx);
   return res;
+}
+
+/**
+ * /p/<slug> 的边缘缓存键（servePage / 清理 / 重暖共用）。
+ *
+ * 三条路径必须算出同一个 URL，否则清理就是空操作：slug 里可以带 '/'，
+ * 所以一律按段整体 encodeURIComponent。
+ */
+function pageCacheRequest(url, slug) {
+  const origin = new URL(url).origin;
+  return new Request(origin + '/p/' + encodeURIComponent(slug), { method: 'GET' });
 }
 
 /** Cache API 只在 Workers 运行时存在；本地 node-server / 单测里没有 */
@@ -150,10 +156,8 @@ function storeInEdgeCache(cache, cacheKey, res, ctx) {
  */
 export async function invalidatePageCache(slug, request) {
   const cache = edgeCache();
-  if (!cache || !slug) return;
-  const origin = request?.url ? new URL(request.url).origin : null;
-  if (!origin) return;
-  const key = new Request(origin + '/p/' + encodeURIComponent(slug), { method: 'GET' });
+  if (!cache || !slug || !request?.url) return;
+  const key = pageCacheRequest(request.url, slug);
   await cache.delete(key).catch(() => {});
 }
 
@@ -498,10 +502,10 @@ ${body}
 
 // ── HTML page ─────────────────────────────────────────────────────────────────
 
-function serveHtmlPage(page) {
+function serveHtmlPage(page, cacheControl = 'public, max-age=0, must-revalidate') {
   // HTML pages are served as-is — no injected TOC sidebar
   return new Response(page.content, {
-    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=0, must-revalidate' },
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': cacheControl },
   });
 }
 
@@ -512,9 +516,23 @@ function parseCookies(header) {
   for (const part of header.split(';')) {
     const eq = part.indexOf('=');
     if (eq < 1) continue;
-    out[part.slice(0, eq).trim()] = decodeURIComponent(part.slice(eq + 1).trim());
+    const raw = part.slice(eq + 1).trim();
+    try { out[part.slice(0, eq).trim()] = decodeURIComponent(raw); }
+    // 畸形编码（`%zz`、被截断的 `%E4%B8`）不能把请求打成 500：
+    // 解不开就按原样存，它不会等于真实密码，结果是正常的密码提示页。
+    catch { out[part.slice(0, eq).trim()] = raw; }
   }
   return out;
+}
+
+/** 8 位 FNV-1a 摘要（cookie 名用，见 servePage 的 cookieName） */
+function slugDigest(slug) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < slug.length; i++) {
+    h ^= slug.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
 }
 
 function servePasswordPrompt(slug, page, wrong) {

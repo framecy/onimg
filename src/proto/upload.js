@@ -3,6 +3,12 @@ import { cfBump, cfMonth } from '../admin/cfCounters.js';
 
 const PROTO_MAX_SIZE_DEFAULT = 50 * 1024 * 1024; // 50 MB
 
+// 解包上限（zip bomb 防护）。压缩包本身已受 PROTO_MAX_SIZE（50 MB）限制，
+// 但展开体积不受限：96 MB 是「能装进 128 MB isolate、且比现在任何能成功的
+// 上传都宽松」的取值（当前解压 + 压缩包必须同时驻留内存，超过就 1102）。
+const PROTO_MAX_UNZIPPED_DEFAULT = 96 * 1024 * 1024; // 96 MB
+const PROTO_MAX_ENTRIES_DEFAULT  = 5000;
+
 // 查询策略缓存（src/proto/serve.js 里的 __proto-policy 键）：重传后必须作废，
 // 否则入口快路径/版本化资产会继续按旧 stamp 服务最长 300 秒。
 // 键构造与 serve.js 的 policyKey 保持一致（同源同路径），best-effort 失败不影响上传。
@@ -60,6 +66,17 @@ function stripTopFolder(files) {
 }
 
 
+/**
+ * 路径里是否存在**真正的** `..` 段（目录穿越）。
+ *
+ * 不能用 `p.includes('..')`：R2 的键是字面量字符串、没有目录语义，
+ * `a..b.css` 这类合法文件名会被 includes 判成穿越而**静默丢弃**
+ *（上传返回 201、fileCount 少一个、原型缺资源 404）。
+ */
+function hasDotDotSegment(p) {
+  return String(p).split('/').some(seg => seg === '..');
+}
+
 // ── 资源打包清单 ────────────────────────────────────────────────────────────
 // 一个 Axure 原型要发十几个资源请求，每个都要进 Worker 做一次访问判定，
 // 浏览器同域并发只有 6 路 —— 这就是「原型打开 2–9 秒」的根因
@@ -89,7 +106,7 @@ const BUNDLE_MAX_FILE_BYTES = 1024 * 1024;
 export function computeBundleList(paths, sizes = null) {
   const out = [];
   for (const p of paths ?? []) {
-    if (!p || p.includes('..') || p.startsWith('/')) continue;
+    if (!p || hasDotDotSegment(p) || p.startsWith('/')) continue;
     const ext = p.split('.').pop()?.toLowerCase() ?? '';
     // 入口 HTML 不打包：它要单独回一份可注入标题的文档
     if (!BUNDLE_EXTS.has(ext)) continue;
@@ -156,6 +173,30 @@ export async function handleProtoUpload(request, env, owner) {
   const arrayBuffer = await file.arrayBuffer();
   const bytes = new Uint8Array(arrayBuffer);
 
+  // ── 解包边界（zip bomb）────────────────────────────────────────────────
+  // fflate 的 unzipSync 会把**所有条目一次性解压进内存**，而 zip 能声明任意
+  // 展开体积：50 MB 的包可以声明几十 GB，直接打爆 128 MB 的 isolate
+  //（Worker 1102，前端只看到「上传失败」）。中央目录里的 originalSize 是
+  // 解压前的声明值，用一次「只统计、不解压」的预扫描（filter 恒 false，
+  // fflate 在分配之前调用它）就能在吃掉任何内存之前拒绝。
+  const maxUnzipped = parseInt(env.PROTO_MAX_UNZIPPED ?? PROTO_MAX_UNZIPPED_DEFAULT, 10) || PROTO_MAX_UNZIPPED_DEFAULT;
+  const maxEntries  = parseInt(env.PROTO_MAX_ENTRIES  ?? PROTO_MAX_ENTRIES_DEFAULT, 10)  || PROTO_MAX_ENTRIES_DEFAULT;
+  let entryCount = 0;
+  let declaredSize = 0;
+  try {
+    unzipSync(bytes, {
+      filter: (f) => { entryCount++; declaredSize += f.originalSize || 0; return false; },
+    });
+  } catch {
+    // 预扫描失败（损坏的 zip）不在这一步报错，交给下面的正式解压给原文案
+  }
+  if (entryCount > maxEntries || declaredSize > maxUnzipped) {
+    return Response.json({
+      error: `解包后过大：${entryCount} 个文件 / ${Math.round(declaredSize / 1048576)} MB，`
+        + `上限 ${maxEntries} 个文件 / ${Math.round(maxUnzipped / 1048576)} MB`,
+    }, { status: 413 });
+  }
+
   // Extract ZIP
   let rawFiles;
   try { rawFiles = unzipSync(bytes); }
@@ -182,7 +223,7 @@ export async function handleProtoUpload(request, env, owner) {
 
   // Security: filter dangerous paths
   const safePaths = Object.keys(files).filter(p => {
-    if (!p || p.startsWith('/') || p.includes('..') || p.endsWith('/')) return false;
+    if (!p || p.startsWith('/') || hasDotDotSegment(p) || p.endsWith('/')) return false;
     // Skip macOS metadata
     if (p.startsWith('__MACOSX/') || p.includes('/.DS_Store') || p === '.DS_Store') return false;
     return true;
@@ -418,7 +459,7 @@ export async function handleProtoFileBatch(request, env, owner) {
   const items = [];
   for (let i = 0; i < paths.length; i++) {
     const path = paths[i], file = files[i];
-    if (!path || path.startsWith('/') || path.includes('..') || path.endsWith('/')) continue;
+    if (!path || path.startsWith('/') || hasDotDotSegment(path) || path.endsWith('/')) continue;
     if (path.startsWith('__MACOSX/') || path.includes('/.DS_Store') || path === '.DS_Store') continue;
     if (!file) continue;
     items.push([path, file, encs[i] === 'gzip' ? 'gzip' : '']);
@@ -467,7 +508,12 @@ export async function handleProtoFinalize(request, env, owner) {
   if (staging.owner !== owner) return Response.json({ error: 'Forbidden' }, { status: 403 });
 
   const existingMeta = staging.existingId ? await env.STATS.get(`proto:${protoId}`, 'json') : null;
-  const safePaths = Array.isArray(filePaths) ? filePaths : [];
+  // 与 files 批次 / ZIP 单包通道同一套过滤。这份清单直接决定 vfiles、
+  // fileCount 和下一版的 orphan 删除集合，不校验时 `../../x`、`/etc/passwd`
+  // 会被原样写进 vfiles（fileCount 虚高、列表里出现根本不存在的条目）。
+  // 官方客户端自己会先过滤，但服务端不能只依赖调用方。
+  const safePaths = (Array.isArray(filePaths) ? filePaths : [])
+    .filter(p => p && !String(p).startsWith('/') && !hasDotDotSegment(p) && !String(p).endsWith('/'));
 
   // 增量上传：删除上一版本存在、但本次清单中已不存在的 orphan 文件（同时修复历史 orphan）。
   if (existingMeta) {

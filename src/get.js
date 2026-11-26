@@ -11,6 +11,20 @@ import { recordAccess } from './admin/access-stats.js';
 //
 // 所以：不要在这里加 Authorization 校验，也不要把「私密」理解成「需要登录」。
 // 原型那边同理：isPrivate 才拦截，普通原型按 URL 公开。
+// 图片响应的安全头。
+//
+// 图床允许上传 SVG，而 SVG 是**可执行文档**：直接访问 /xxx.svg 时，里面的
+// <script> 会在本站源上运行，能读到 localStorage 里的登录令牌（前台
+// onimg_token、后台同源）。用 <img> 展示时脚本不执行，只有「直接打开」才会。
+//
+// CSP sandbox 让文档进入唯一的不透明源且不允许脚本，同时不影响 <img> 内联展示；
+// nosniff 阻止浏览器把未知类型嗅探成 HTML。不要为了让 SVG 里的外链图片/字体
+// 生效而放开 default-src —— 那等于把 XSS 又放回来。
+const IMAGE_SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Content-Security-Policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:",
+};
+
 export async function handleGet(env, ctx, key, request) {
   if (!key) return new Response('Not Found', { status: 404 });
 
@@ -37,6 +51,7 @@ export async function handleGet(env, ctx, key, request) {
       ctx.waitUntil(recordAccess(env.STATS, 'img', key, request));
       ctx.waitUntil(bumpDaily(env.STATS, 'imgview'));
       const res = new Response(hit.body, hit);
+      for (const [k, v] of Object.entries(IMAGE_SECURITY_HEADERS)) res.headers.set(k, v);
       // 这里要恢复长缓存给浏览器：边缘副本只存 1 天便于删除，但浏览器可缓存一整年（key 不可变）
       res.headers.set('Cache-Control', 'public, max-age=31536000');
       res.headers.set('X-Cache', 'HIT');
@@ -53,6 +68,7 @@ export async function handleGet(env, ctx, key, request) {
   ctx.waitUntil(bumpDaily(env.STATS, 'imgview'));
 
   const headers = {
+    ...IMAGE_SECURITY_HEADERS,
     'Content-Type': object.httpMetadata?.contentType ?? 'application/octet-stream',
     'Cache-Control': 'public, max-age=31536000',
     'ETag': object.etag,

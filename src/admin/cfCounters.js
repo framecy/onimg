@@ -5,7 +5,7 @@
  * 所有写入使用 expirationTtl 自动过期，不会长期占用 KV 存储。
  *
  * 追踪的计数器 key 格式：
- *   cf:req:{YYYY-MM-DD}   — Workers 每日请求数（10% 采样，实际 × 10 显示）
+ *   cf:req:{YYYY-MM-DD}   — Workers 每日请求数（1% 采样，展示时 × 100，见 src/admin/stats.js）
  *   cf:r2a:{YYYY-MM}      — R2 Class A 月度操作数（写入/删除/列表）
  *   cf:r2b:{YYYY-MM}      — R2 Class B 月度操作数（读取：原型 HTML 页面）
  *   cf:kvw:{YYYY-MM-DD}   — KV 写入次数（每日，推导值）

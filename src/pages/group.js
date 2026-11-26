@@ -93,12 +93,16 @@ export async function handleUpdateGroup(request, env, id, callerUsername, isAdmi
         if (!newProj) return Response.json({ error: '目标项目不存在或无权限' }, { status: 404 });
         newOwner = newProj.owner;
       }
+      // 先记住原属主：下面会把 grp.owner 改成 newOwner（管理员把分组移到别人项目时二者不同），
+      // 而分组里的页面索引是按「原属主」存的 —— 用新属主的索引一条也扫不到，
+      // 页面会继续指向旧项目（列表里消失、删旧项目时也不会被清理）。
+      const oldOwner = grp.owner;
       // remove old KV key
-      await env.STATS.delete(groupKey(grp.owner, oldProjectId, grp.id));
+      await env.STATS.delete(groupKey(oldOwner, oldProjectId, grp.id));
       grp.projectId = newProjectId;
       grp.owner = newOwner;
       // update all pages in this group
-      const pageIdx = await env.STATS.get('userpages:' + grp.owner, 'json') ?? [];
+      const pageIdx = await env.STATS.get('userpages:' + oldOwner, 'json') ?? [];
       let updated = false;
       for (const p of pageIdx) {
         if (p.groupId === id) {
@@ -112,7 +116,7 @@ export async function handleUpdateGroup(request, env, id, callerUsername, isAdmi
           }
         }
       }
-      if (updated) await env.STATS.put('userpages:' + grp.owner, JSON.stringify(pageIdx));
+      if (updated) await env.STATS.put('userpages:' + oldOwner, JSON.stringify(pageIdx));
     }
   }
 

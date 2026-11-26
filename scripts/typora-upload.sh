@@ -73,7 +73,7 @@ class H(http.server.BaseHTTPRequestHandler):
             params = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             token = params.get('token', [''])[0]
             body = ('<html><body style="font-family:system-ui;text-align:center;padding:60px;background:#0a0a0a;color:#f5f5f5">'
-                    '<h2 style="color:#34d399">授权成功</h2><p style="color:#b5b5b5">可以关闭此窗口，返回继续操作。</p>'
+                    '<h2 style="color:#3fb950">授权成功</h2><p style="color:#b5b5b5">可以关闭此窗口，返回继续操作。</p>'
                     '</body></html>').encode()
             self.send_response(200)
             self.send_header('Content-Type', 'text/html; charset=utf-8')
@@ -163,7 +163,12 @@ upload_one() {
   mime=$(mime_type "$path")
   tmp=$(mktemp)
 
-  http_code=$(curl -sf -o "$tmp" -w "%{http_code}" -X POST "$ONIMG_URL/upload" \
+  # 这里不能用 curl 的 -f：4xx/5xx 时 curl 以 22 退出，下一行的 || http_code="000"
+  # 会把真正的状态码覆盖成 "000"，于是 401 被当成网络错误、重授权分支（return 2）
+  # 永远走不到 —— 现象就是 token 过期后一直报「网络错误，上传失败」，只能手动
+  # 删 ~/.config/onimg/token。不加 -f 时 curl 对 4xx/5xx 正常退出，
+  # 真正的状态码就留在 http_code 里。
+  http_code=$(curl -s -o "$tmp" -w "%{http_code}" -X POST "$ONIMG_URL/upload" \
     -H "Authorization: Bearer $token" \
     -H "Content-Type: $mime" \
     -H "X-File-Name: $(url_encode "$(basename "$path")")" \

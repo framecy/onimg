@@ -253,9 +253,15 @@ export async function mergeUserImgEntry(env, username, key, patch = {}, opts = {
   const remove = opts.remove ?? false;
   const tries  = opts.tries ?? 6;
 
+  // 写回时统一压成最小种子（见 minimalEntry），所以写后校验只能观察最小种子字段。
+  // tags / name / deletedAt 这些字段只存在单图记录里，写进清单也会被压掉；把它们纳入
+  // 校验的话 matchesPatch 永远为假，每次软删除 / 改标签都要白跑满 tries 轮：6 次整表
+  // 重写 + 约 1.2s 退避等待，最后仍返回 false。
+  const verifiable = Object.keys(patch).filter(k => MINIMAL_FIELDS.includes(k));
   const matchesPatch = (entry) => {
     if (!entry) return false;
-    for (const [k, v] of Object.entries(patch)) {
+    for (const k of verifiable) {
+      const v = patch[k];
       if (v === null || v === undefined) { if (entry[k] !== undefined) return false; }
       else if (entry[k] !== v) return false;
     }

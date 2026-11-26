@@ -15,11 +15,14 @@
 // · 同一张图在 imgmeta 里 key 是 `imgmeta:{key}`，value 是
 //   { uploadedAt, size, name?, basename?, tags? }，metadata 是
 //   { owner, isPublic, deletedAt? }
-// · 访问次数在 `stats:{key}` 的 metadata.count
+// · 访问次数在 `astat:img:{key}` 的 metadata.count（2026-11-04 起的新形态）；
+//   更早的实现存在 `stats:{key}` 的 metadata.count 里。新 key 的计数**已包含**
+//   旧 key 的数字（迁移时以旧计数为基数），所以两者只取一个：有新用新。
 // · 未索引的裸对象（老数据 / 手工上传）不在这份索引里，后台仍通过 R2 列表看到
 
 const IMG_PREFIX = 'imgmeta:';
 const STATS_PREFIX = 'stats:';
+const ASTAT_IMG_PREFIX = 'astat:img:';
 
 function parseJson(value) {
   if (value == null) return null;
@@ -27,17 +30,33 @@ function parseJson(value) {
   try { return JSON.parse(value); } catch { return null; }
 }
 
-/** D1 路径：一次 batch 取全量索引 + 访问次数 */
+/** D1 路径：一次 batch 取全量索引 + 访问次数（新 + 旧两种形态） */
 async function readViaD1(env) {
-  const [img, stats] = await env.DB.batch([
+  const [img, stats, astat] = await env.DB.batch([
     env.DB.prepare(`SELECT key, value, metadata FROM kv_store WHERE key LIKE 'imgmeta:%'`),
     env.DB.prepare(`SELECT key, metadata FROM kv_store WHERE key LIKE 'stats:%'`),
+    env.DB.prepare(`SELECT key, metadata FROM kv_store WHERE key LIKE 'astat:img:%'`),
   ]);
-  return { rows: img?.results ?? [], statRows: stats?.results ?? [] };
+  return {
+    rows: img?.results ?? [],
+    statRows: stats?.results ?? [],
+    astatRows: astat?.results ?? [],
+  };
 }
 
 /** KV 回滚路径：只有 metadata，没有 value（name/tags 拿不到） */
 async function readViaKv(env) {
+  const listMeta = async (prefix) => {
+    const out = [];
+    let cursor;
+    do {
+      const r = await env.STATS.list({ prefix, cursor, limit: 1000 });
+      for (const k of r.keys ?? []) out.push({ key: k.name, metadata: k.metadata ?? null });
+      cursor = r.list_complete ? undefined : r.cursor;
+    } while (cursor);
+    return out;
+  };
+
   const rows = [];
   let cursor;
   do {
@@ -46,15 +65,11 @@ async function readViaKv(env) {
     cursor = r.list_complete ? undefined : r.cursor;
   } while (cursor);
 
-  const statRows = [];
-  cursor = undefined;
-  do {
-    const r = await env.STATS.list({ prefix: STATS_PREFIX, cursor, limit: 1000 });
-    for (const k of r.keys ?? []) statRows.push({ key: k.name, metadata: k.metadata ?? null });
-    cursor = r.list_complete ? undefined : r.cursor;
-  } while (cursor);
-
-  return { rows, statRows };
+  return {
+    rows,
+    statRows: await listMeta(STATS_PREFIX),
+    astatRows: await listMeta(ASTAT_IMG_PREFIX),
+  };
 }
 
 /**
@@ -65,12 +80,17 @@ async function readViaKv(env) {
  */
 export async function readImageIndex(env) {
   const useD1 = !!(env.DB && typeof env.DB.batch === 'function');
-  const { rows, statRows } = useD1 ? await readViaD1(env) : await readViaKv(env);
+  const { rows, statRows, astatRows } = useD1 ? await readViaD1(env) : await readViaKv(env);
 
-  const views = new Map();
+  const legacyViews = new Map();
   for (const s of statRows) {
     const n = Number(parseJson(s.metadata)?.count) || 0;
-    if (s.key.startsWith(STATS_PREFIX)) views.set(s.key.slice(STATS_PREFIX.length), n);
+    if (s.key.startsWith(STATS_PREFIX)) legacyViews.set(s.key.slice(STATS_PREFIX.length), n);
+  }
+  const liveViews = new Map();
+  for (const s of astatRows) {
+    const n = Number(parseJson(s.metadata)?.count) || 0;
+    if (s.key.startsWith(ASTAT_IMG_PREFIX)) liveViews.set(s.key.slice(ASTAT_IMG_PREFIX.length), n);
   }
 
   const items = [];
@@ -88,7 +108,8 @@ export async function readImageIndex(env) {
       owner: md.owner ?? null,
       isPublic: !!md.isPublic,
       deletedAt: md.deletedAt ?? null,
-      views: views.get(key) ?? 0,
+      // 新计数行优先：它的数字已包含迁移前的旧计数（见文件头「口径」）
+      views: liveViews.get(key) ?? legacyViews.get(key) ?? 0,
       indexed: true,
     });
   }

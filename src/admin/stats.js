@@ -1,4 +1,5 @@
 import { DAILY_METRICS, readDailyRange } from './dailyStats.js';
+import { listAllKeys } from '../kv-list.js';
 
 import { getGlobalStats, reconcileGlobalStats } from './gstats.js';
 import { D1_LIMITS, d1Day, d1Month, readD1Overview, readD1Usage } from './d1Stats.js';
@@ -275,6 +276,13 @@ async function _fetchD1DailyUsage(env, days = 30) {
 
   const today = d1Day();
   const from  = d1Day(Date.now() - (days - 1) * 86400 * 1000);
+  const month = d1Month();
+  // 月度总额要按**整月**取：趋势窗口是 30 天，而 31 天的月份里窗口起点
+  // （今天 - 29 天）落在 2 号，1 号那天既没被查询、也不在 series 里，
+  // 月度总额就会比额度卡片（按月累加全部 d1u: 行）少一天。
+  const monthStart = month + '-01';
+  const queryFrom  = from < monthStart ? from : monthStart;
+
   const data  = await _cfGql(env, `query($a:String!,$s:Date!,$u:Date!,$d:String!){
     viewer{accounts(filter:{accountTag:$a}){
       d1AnalyticsAdaptiveGroups(limit:1000
@@ -282,7 +290,7 @@ async function _fetchD1DailyUsage(env, days = 30) {
         sum{rowsRead rowsWritten} dimensions{date}
       }
     }}
-  }`, { a: env.CF_ACCOUNT_ID, s: from, u: today, d: d1Id });
+  }`, { a: env.CF_ACCOUNT_ID, s: queryFrom, u: today, d: d1Id });
 
   const groups = data?.d1AnalyticsAdaptiveGroups;
   // 查询失败（缺权限 / 数据集不可用）返回 null → 上层退回自追踪，不显示成 0
@@ -298,17 +306,18 @@ async function _fetchD1DailyUsage(env, days = 30) {
     });
   }
 
-  const month = d1Month();
   const series = [];
   const monthSum = { rowsRead: 0, rowsWritten: 0 };
+  // 月口径按整月的数据累加，而不是只累加 series 里的 30 天
+  for (const [day, v] of byDay) {
+    if (!day.startsWith(month)) continue;
+    monthSum.rowsRead    += v.rowsRead;
+    monthSum.rowsWritten += v.rowsWritten;
+  }
   for (let i = days - 1; i >= 0; i--) {
     const day = d1Day(Date.now() - i * 86400 * 1000);
     const v = byDay.get(day) ?? { rowsRead: 0, rowsWritten: 0 };
     series.push({ day, ...v });
-    if (day.startsWith(month)) {
-      monthSum.rowsRead    += v.rowsRead;
-      monthSum.rowsWritten += v.rowsWritten;
-    }
   }
 
   const last = series[series.length - 1] ?? { rowsRead: 0, rowsWritten: 0 };
@@ -384,16 +393,10 @@ export async function handleR2DetailedStats(env) {
       } while (cursor);
       return { count, size };
     })(),
-    // B-class proxy: 图片访问总次数（新定长计数行 + 旧数组行，一并汇总）
-    (async () => {
-      let total = 0, cursor;
-      do {
-        const list = await env.STATS.list({ prefix: 'stats:', cursor, limit: 1000 });
-        for (const k of list.keys) total += (k.metadata?.count ?? 0);
-        cursor = list.list_complete ? undefined : list.cursor;
-      } while (cursor);
-      return total + await sumAccessStats(env.STATS, 'img');
-    })(),
+    // B-class proxy: 图片访问总次数。新旧两种 key 的合并（含「同一 id 以新为准」）
+    // 由 sumAccessStats 一处负责 —— 这里再单独扫一遍 `stats:` 前缀会把旧 key
+    // 的计数与它自己重复算一次（旧 key 未删，且新 key 的 count 已含旧值）。
+    sumAccessStats(env.STATS, 'img'),
     // A-class proxy: sum per-user total upload counts
     (async () => {
       let total = 0, cursor;
@@ -428,19 +431,19 @@ export async function handleR2DetailedStats(env) {
 export async function handleMemberStats(env) {
   const today = new Date().toISOString().slice(0, 10);
 
-  const [userList, pageList] = await Promise.all([
-    env.STATS.list({ prefix: 'user:' }),
-    env.STATS.list({ prefix: 'page:' }),
+  const [users, pages] = await Promise.all([
+    listAllKeys(env.STATS, 'user:'),
+    listAllKeys(env.STATS, 'page:'),
   ]);
 
   // Count pages per owner
   const pageOwnerCounts = {};
-  await Promise.all(pageList.keys.map(async k => {
+  await Promise.all(pages.map(async k => {
     const p = await env.STATS.get(k.name, 'json');
     if (p?.owner) pageOwnerCounts[p.owner] = (pageOwnerCounts[p.owner] ?? 0) + 1;
   }));
 
-  const users = await Promise.all(userList.keys.map(async k => {
+  const rows = await Promise.all(users.map(async k => {
     const username = k.name.slice(5);
     const [user, totalStr, dailyStr] = await Promise.all([
       env.STATS.get(k.name, 'json'),
@@ -460,7 +463,7 @@ export async function handleMemberStats(env) {
     };
   }));
 
-  return Response.json({ users, date: today });
+  return Response.json({ users: rows, date: today });
 }
 
 // 返回所有页面的访问次数（定长计数行，兼容旧数组形态）

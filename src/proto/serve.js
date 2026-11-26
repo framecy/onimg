@@ -12,7 +12,13 @@ function parseCookies(header) {
   for (const part of (header || '').split(';')) {
     const eq = part.indexOf('=');
     if (eq < 1) continue;
-    out[part.slice(0, eq).trim()] = decodeURIComponent(part.slice(eq + 1).trim());
+    const raw = part.slice(eq + 1).trim();
+    // 畸形百分号编码（`%`、`%zz`、被截断的 `%E4%B8`）会让 decodeURIComponent
+    // 抛 URIError。一个坏 Cookie 头不该把整个请求变成 500（线上表现为「页面白屏」），
+    // 解不开就按原样比较 —— 与真密码必然不相等，等于没带票据。
+    let val = raw;
+    try { val = decodeURIComponent(raw); } catch {}
+    out[part.slice(0, eq).trim()] = val;
   }
   return out;
 }
@@ -23,6 +29,17 @@ function cookieName(protoId) {
 
 function esc(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/**
+ * 路径里是否存在**真正的** `..` 段（目录穿越）。
+ *
+ * 判据必须是「段等于 `..`」，不能用 `p.includes('..')`：R2 的键是字面量字符串，
+ * 没有目录语义，`a..b.css` / `x..y.html` 这类合法文件名会被 includes 判成穿越，
+ * 表现为上传成功但资源 404（文件被静默丢弃）。
+ */
+function hasDotDotSegment(p) {
+  return String(p).split('/').some(seg => seg === '..');
 }
 
 // ── 版本化 URL 与签名层 ───────────────────────────────────────────────────────
@@ -177,11 +194,16 @@ export async function serveProto(env, protoId, filePath, request, ctx) {
       const policy0 = cache0 ? await policyGet(cache0, request, protoId) : null;
       if (policy0?.stamp) {
         let dec = filePath;
-        try { dec = decodeURIComponent(filePath); } catch {}
-        if (!dec.includes('..') && !dec.startsWith('/')) {
+        let decOk = true;
+        try { dec = decodeURIComponent(filePath); } catch { decOk = false; }
+        if (!hasDotDotSegment(dec) && !dec.startsWith('/')) {
           const verBase0 = `/proto/${protoId}/_s0-${policy0.stamp}/`;
+          // ⚠️ 必须把**解码后**的路径交给 encodePath：filePath 本身已经是
+          // URL 编码形态（index.js 直接取 url.pathname），对 `%E9`、`%20` 再
+          // 编码一次会得到 `%25E9`、`%2520`，302 出去就是 404 —— 中文 / 带空格
+          // 的文件名第二次进原型必挂（第一次走慢路径，拼的是原始形态，所以正常）。
           const entry0 = (!filePath || filePath === '/' || dec.endsWith('/'))
-            ? (policy0.entry || 'index.html') : filePath;
+            ? (policy0.entry || 'index.html') : (decOk ? dec : filePath);
           return new Response(null, {
             status: 302,
             headers: { Location: verBase0 + encodePath(entry0), 'Cache-Control': 'public, max-age=60' },
@@ -257,7 +279,7 @@ export async function serveProto(env, protoId, filePath, request, ctx) {
   // 解码后做一次路径检查：遍历攻击在入口就拦掉，不白做一次 302。
   let decodedEntry = filePath;
   try { decodedEntry = decodeURIComponent(filePath); } catch {}
-  if (decodedEntry.includes('..') || decodedEntry.startsWith('/')) {
+  if (hasDotDotSegment(decodedEntry) || decodedEntry.startsWith('/')) {
     return new Response('Not Found', { status: 404 });
   }
 
@@ -349,7 +371,7 @@ async function serveVersionedAsset(env, protoId, sig, stamp, filePath, request, 
 
   // 路径遍历防护：拒绝 .. 与绝对路径，避免跨原型读取其他 proto 的文件
   //（R2 键为 `proto/{id}/{path}`，`..` 会拼出 `proto/{id}/../other/...` 逃逸出当前原型）。
-  if (decodedPath.includes('..') || decodedPath.startsWith('/') || !decodedPath) {
+  if (hasDotDotSegment(decodedPath) || decodedPath.startsWith('/') || !decodedPath) {
     return new Response('Not Found', { status: 404 });
   }
 
@@ -519,10 +541,15 @@ async function serveVersionedAsset(env, protoId, sig, stamp, filePath, request, 
       ?? (await env.STATS.get(`proto:${protoId}`, 'json'))?.title ?? '';
     if (title) {
       const safeTitle = esc(title);
+      // 替换值一律走函数形式：String.replace 的**字符串**替换里 `$&` / `$'` /
+      // `$`` 是替换模式，标题一旦含 `$'`（如「价格$'」）就会把匹配点之后的整份
+      // 文档塞进 <title>，页面结构被复制一遍。
       if (/<title>/i.test(html)) {
-        html = html.replace(/<title>[^<]*<\/title>/i, `<title>${safeTitle}</title>`);
+        html = html.replace(/<title>[^<]*<\/title>/i, () => `<title>${safeTitle}</title>`);
       } else {
-        html = html.replace(/<head>/i, `<head><title>${safeTitle}</title></head>`);
+        // 只补 <title>，不要再补 </head>：那会提前闭合 head，后面的 meta/link
+        // 全被挤出 head。`<head\b[^>]*>` 才能匹配 `<head profile="x">`。
+        html = html.replace(/<head\b[^>]*>/i, (m) => `${m}<title>${safeTitle}</title>`);
       }
     }
 
@@ -976,7 +1003,7 @@ function bundleListOf(meta) {
   return list
     .map(p => String(p))
     .filter(p => {
-      if (!p || p.includes('..') || p.startsWith('/')) return false;
+      if (!p || hasDotDotSegment(p) || p.startsWith('/')) return false;
       const ext = p.split('.').pop()?.toLowerCase() ?? '';
       return Object.prototype.hasOwnProperty.call(BUNDLE_TYPES, ext);
     });

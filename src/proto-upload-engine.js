@@ -71,9 +71,17 @@ function _protoStrip(files) {
   return files;
 }
 
+// 与 Worker 侧 hasDotDotSegment 同语义：判据是「某一段等于 ..」，
+// 不能用 p.includes('..')（会把 a..b.css 这类合法文件名一起丢掉，
+// 表现为上传成功但站点缺资源）。
+function _protoHasDotDot(p) {
+  var segs = String(p).split('/');
+  for (var i = 0; i < segs.length; i++) if (segs[i] === '..') return true;
+  return false;
+}
 function _protoFilter(files) {
   return Object.keys(files).filter(function (p) {
-    if (!p || p.startsWith('/') || p.includes('..') || p.endsWith('/')) return false;
+    if (!p || p.startsWith('/') || _protoHasDotDot(p) || p.endsWith('/')) return false;
     if (p.startsWith('__MACOSX/') || p.includes('/.DS_Store') || p === '.DS_Store') return false;
     return true;
   });
@@ -228,13 +236,18 @@ async function _protoChunkedUpload(opts) {
     });
     var lastErr = null;
     for (var attempt = 0; attempt < 3; attempt++) {
+      // 可重试性必须在 try 外面判定：原来的写法是「throw 一个不可重试错误」，
+      // 但 throw 落在同一个 try 的 catch 里，被吞掉后照样睡 400/800ms 再重发，
+      // 于是 400/403/410（如 staging 已过期）也会发满 3 次 —— 与注释承诺相反。
+      var retriable = true;
       try {
         var bRes = await doFetch(filesUrl, { method: 'POST', headers: { 'Authorization': 'Bearer ' + authToken }, body: fd });
         if (bRes.ok) return;
         var d = await bRes.json().catch(function () { return {}; });
         lastErr = new Error(d.error || ('批次 ' + (b + 1) + ' 上传失败'));
-        if (bRes.status >= 400 && bRes.status < 500 && bRes.status !== 429) throw lastErr; // 不可重试
+        if (bRes.status >= 400 && bRes.status < 500 && bRes.status !== 429) retriable = false;
       } catch (e) { lastErr = e; }
+      if (!retriable) break;
       if (attempt < 2) await new Promise(function (r) { setTimeout(r, 400 * (attempt + 1)); });
     }
     throw lastErr || new Error('批次 ' + (b + 1) + ' 上传失败');

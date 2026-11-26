@@ -8,6 +8,7 @@ import apertureCss from './ui/aperture.generated.js';
 import { handleAdminLogin, verifyAdminToken, timingSafeEqual } from './admin/auth.js';
 import { handleAdminStats, handleReconcileStats, handleAllImageStats, handleImageStats, handleR2DetailedStats, handleD1Stats, handleMemberStats, handleAllPageStats, handlePageStats, handleAllProtoStats, handleProtoStats, handleCfQuota, handleTrend } from './admin/stats.js';
 import { cfBump, cfDay } from './admin/cfCounters.js';
+import { listAllKeys } from './kv-list.js';
 import { handleListUsers, handleCreateUser, handleUpdateUser, handleDeleteUser } from './admin/users.js';
 import { handleGetConfig, handleUpdateConfig } from './admin/config-handler.js';
 import { handleUserLogin, verifyUserToken, getUserQuotaInfo, getUploadLimits, getUser, putUser, hashPassword, randomSalt } from './user-auth.js';
@@ -51,6 +52,12 @@ export default {
     withD1Stats(env, (p) => ctx.waitUntil(p));
 
     const url = new URL(request.url);
+    // HEAD 复用 GET 的处理器：RFC 9110 要求 GET 资源支持 HEAD，而链接预览、
+    // 监控探针、部分爬虫只发 HEAD。之前 HEAD 一路掉到 404（GET / 与 HEAD / 表现
+    // 不一致）。响应体由 Workers 运行时按 HEAD 语义丢弃，这里只改路由用的方法。
+    if (request.method === 'HEAD') {
+      request = new Request(request.url, { method: 'GET', headers: request.headers });
+    }
     const { method } = request;
     const path = url.pathname;
 
@@ -272,7 +279,11 @@ export default {
           ctx.waitUntil(logAudit(env.STATS, { action: 'proto.delete', actor: 'admin', target, status: res.status < 400 ? 'ok' : 'fail', ip: clientIp(request) }));
           return withCors(res, request);
         }
-        if (method === 'PATCH'  && path.startsWith('/admin/protos/'))      return withCors(await updateProtoMeta(env, decodeURIComponent(path.slice('/admin/protos/'.length)), null, true, await request.json()), request);
+        if (method === 'PATCH'  && path.startsWith('/admin/protos/')) {
+          let body;
+          try { body = await request.json(); } catch { return withCors(Response.json({ error: 'Invalid JSON' }, { status: 400 }), request); }
+          return withCors(await updateProtoMeta(env, decodeURIComponent(path.slice('/admin/protos/'.length)), null, true, body), request);
+        }
         // Admin pages
         if (method === 'GET'    && path === '/admin/pages')               return withCors(await handleListPages(request, env, null), request);
         if (method === 'GET'    && path.startsWith('/admin/pages/') && path !== '/admin/pages/')  return withCors(await handleGetPage(env, decodeURIComponent(path.slice('/admin/pages/'.length)), env.ADMIN_USERNAME, true), request);
@@ -322,6 +333,11 @@ export default {
 
       return withCors(new Response('Not Found', { status: 404 }), request);
     } catch (err) {
+      // 路径里的非法百分号编码（如 /api/pages/%E0%A4%A）会让 decodeURIComponent 抛
+      // URIError。那是客户端把 URL 写坏了，不是服务端故障 —— 回 400，别报 500。
+      if (err instanceof URIError) {
+        return withCors(Response.json({ error: 'Bad Request' }, { status: 400 }), request);
+      }
       return withCors(Response.json({ error: err.message }, { status: 500 }), request);
     }
   },
@@ -471,18 +487,18 @@ async function protoListHandler(request, env) {
   if (err) return err;
   const protos = await listProtos(env, user.username, true);
   // Merge visit counts from KV metadata (single list call, no per-item reads)
-  const statsList = await env.STATS.list({ prefix: 'prstats:' });
+  const statsList = await listAllKeys(env.STATS, 'prstats:');
   const statsMap = {};
-  for (const k of statsList.keys) statsMap[k.name.slice(8)] = k.metadata?.count ?? 0; // 'prstats:' = 8 字符
+  for (const k of statsList) statsMap[k.name.slice(8)] = k.metadata?.count ?? 0; // 'prstats:' = 8 字符
   protos.forEach(p => { p.visitCount = statsMap[p.protoId] ?? 0; });
   return Response.json({ protos });
 }
 
 async function adminProtoListHandler(env) {
   const protos = await listProtos(env, null, true);
-  const statsList = await env.STATS.list({ prefix: 'prstats:' });
+  const statsList = await listAllKeys(env.STATS, 'prstats:');
   const statsMap = {};
-  for (const k of statsList.keys) statsMap[k.name.slice(8)] = k.metadata?.count ?? 0; // 'prstats:' = 8 字符
+  for (const k of statsList) statsMap[k.name.slice(8)] = k.metadata?.count ?? 0; // 'prstats:' = 8 字符
   protos.forEach(p => { p.visitCount = statsMap[p.protoId] ?? 0; });
   return Response.json({ protos });
 }
@@ -513,7 +529,9 @@ async function protoVersionDeleteHandler(request, env, tail) {
 async function protoUpdateMetaHandler(request, env, protoId) {
   const [user, err] = await requireUser(request, env);
   if (err) return err;
-  return updateProtoMeta(env, decodeURIComponent(protoId), user.username, false, await request.json());
+  let body;
+  try { body = await request.json(); } catch { return Response.json({ error: 'Invalid JSON' }, { status: 400 }); }
+  return updateProtoMeta(env, decodeURIComponent(protoId), user.username, false, body);
 }
 
 async function protoDeleteHandler(request, env, protoId) {
@@ -801,6 +819,19 @@ function serveInstallScript(url) {
 
 // ── Device auth page (/auth/device) ──────────────────────────────────────────
 
+// 把字符串安全地内联进 <script> 的 JS 字面量。
+// 不能直接用 JSON.stringify：它不转义 `</script>`（会提前闭合脚本块）与
+// U+2028/U+2029（部分引擎里等同换行）。/auth/device 的 callback 来自查询参数，
+// 而这个页面恰好要用户输入账号密码 —— 一旦能注入脚本就是一张钓鱼页。
+function jsLiteral(value) {
+  return JSON.stringify(String(value ?? ''))
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
 function serveDeviceAuthPage(url) {
   const cb = url.searchParams.get('callback') ?? '';
   if (cb && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(cb)) {
@@ -844,8 +875,8 @@ ${apertureCss}
   <p class="mt-4 text-center text-xs leading-[1.5] text-tx-3">令牌仅发送至 localhost，不经过任何第三方</p>
 </div>
 <script>
-const CB = ${JSON.stringify(cb)};
-const SCOPE = ${JSON.stringify(reqScope)};
+const CB = ${jsLiteral(cb)};
+const SCOPE = ${jsLiteral(reqScope)};
 const ERR_MAP = {'Invalid credentials':'账号或密码错误','Missing credentials':'请填写账号和密码'};
 const friendlyErr = m => ERR_MAP[m] || m || '登录失败，请稍后重试';
 const btn = document.getElementById('btn');
@@ -1541,7 +1572,12 @@ upload_one() {
   mime=$(mime_type "$path")
   tmp=$(mktemp)
 
-  http_code=$(curl -sf -o "$tmp" -w "%{http_code}" -X POST "$ONIMG_URL/upload" \\
+  # 这里不能用 curl 的 -f：4xx/5xx 时 curl 以 22 退出，下一行的 || http_code="000"
+  # 会把真正的状态码覆盖成 "000"，于是 401 被当成网络错误、重授权分支（return 2）
+  # 永远走不到 —— 现象就是 token 过期后一直报「网络错误，上传失败」，只能手动
+  # 删 ~/.config/onimg/token。不加 -f 时 curl 对 4xx/5xx 正常退出，
+  # 真正的状态码就留在 http_code 里。
+  http_code=$(curl -s -o "$tmp" -w "%{http_code}" -X POST "$ONIMG_URL/upload" \\
     -H "Authorization: Bearer $token" \\
     -H "Content-Type: $mime" \\
     -H "X-File-Name: $(url_encode "$(basename "$path")")" \\

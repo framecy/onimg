@@ -213,9 +213,10 @@ const NOT_SELF = "key NOT LIKE 'd1u:%'";
  * 一次 batch 里发 N+1 条 SELECT，batch 保证它们看到同一份数据快照，
  * 总数与分布不会因为并发写而互相矛盾（分布加总必须等于总数）。
  *
- * 每条前缀一条独立 SELECT 而不是一条 SUM(CASE...)：
- * 前缀天然前缀重叠（proto: 包含 proto:staging:），用 GROUP BY 会把同一行
- * 算进两组，加总就重复了；独立查询各自算各自的，加总才等于总数。
+ * 前缀天然前缀重叠（proto: 包含 proto:staging:）。一条 `LIKE 'proto:%'` 会把
+ * proto:staging: 的行也数进来，若 staging 那组再单独数一遍，加总就比实际行数多。
+ * 所以宽前缀的查询必须排除嵌套前缀：`LIKE 'proto:%' AND key NOT LIKE 'proto:staging:%'`，
+ * 这样各组互不相交，加总才等于 head 的真实行数。
  *
  * @param {D1Database} db  env.DB
  */
@@ -229,11 +230,17 @@ export async function readD1Overview(db) {
                        MAX(updated_at) AS last_write,
                        MIN(updated_at) AS first_write
                 FROM kv_store WHERE ${NOT_SELF}`),
-    ...groups.map(g =>
-      db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(${BYTES_EXPR}), 0) AS b
-                  FROM kv_store WHERE ${NOT_SELF} AND key LIKE ?`)
-        .bind(g.prefix + '%'),
-    ),
+    ...groups.map(g => {
+      // 排除嵌套在它下面的其它前缀（见上方注释），保证各组互不相交
+      const nested = groups.map(o => o.prefix).filter(p => p !== g.prefix && p.startsWith(g.prefix));
+      const sql = `SELECT COUNT(*) AS n, COALESCE(SUM(${BYTES_EXPR}), 0) AS b
+                  FROM kv_store WHERE ${NOT_SELF} AND key LIKE ?`
+        + nested.map(() => ' AND key NOT LIKE ?').join('');
+      return db.prepare(sql).bind(
+        g.prefix + '%',
+        ...nested.map(p => p + '%'),
+      );
+    }),
   ];
 
   const results = await db.batch(stmts);

@@ -11,9 +11,9 @@ export const TRASH_RETENTION_MS = 30 * 86400 * 1000; // 30 天保留期
 export const TRASH_RETENTION_DAYS = 30;
 
 async function resolveActor(request, env) {
-  if (await verifyAdminToken(request, env)) return { isAdmin: true, username: env.ADMIN_USERNAME ?? 'admin' };
+  if (await verifyAdminToken(request, env)) return { isAdmin: true, username: env.ADMIN_USERNAME ?? 'admin', permissions: null };
   const u = await verifyUserToken(request, env);
-  return u ? { isAdmin: false, username: u.username } : null;
+  return u ? { isAdmin: false, username: u.username, permissions: u.permissions } : null;
 }
 
 // ── GET /api/trash  (user: 自己；admin: 全部) ────────────────────────────────
@@ -21,21 +21,32 @@ export async function handleTrashList(request, env) {
   const actor = await resolveActor(request, env);
   if (!actor) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-  // 图片：扫描 imgmeta，取带 deletedAt 的（metadata 即可，无需读取 value）
-  const kvList = await env.STATS.list({ prefix: 'imgmeta:' });
+  // 图片：扫描 imgmeta，取带 deletedAt 的（metadata 即可，无需读取 value）。
+  // 必须翻页：单次 list 最多返回 1000 条（D1 适配器与 KV 同口径），不翻页时图库一过
+  // 1000 张，回收站就只显示最早的一页 —— 用户表现是「删掉的图在回收站里找不到」。
   const images = [];
-  for (const k of kvList.keys) {
-    const md = k.metadata;
-    if (!md?.deletedAt) continue;
-    if (!actor.isAdmin && md.owner !== actor.username) continue;
-    images.push({ key: k.name.slice(8), owner: md.owner, isPublic: !!md.isPublic, deletedAt: md.deletedAt });
-  }
+  let cursor;
+  do {
+    const page = await env.STATS.list({ prefix: 'imgmeta:', cursor, limit: 1000 });
+    for (const k of page.keys) {
+      const md = k.metadata;
+      if (!md?.deletedAt) continue;
+      if (!actor.isAdmin && md.owner !== actor.username) continue;
+      images.push({ key: k.name.slice(8), owner: md.owner, isPublic: !!md.isPublic, deletedAt: md.deletedAt });
+    }
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
 
   // 原型：扫描 proto:（排除 vfiles / staging），取带 deletedAt 的。
   // 批量读取而不是逐个 get —— D1 上每个 get 是一次跨区往返（20–60 ms），
   // 原型多的时候回收站会线性变慢（实测曾达 4.8 s）。
-  const protoList = await env.STATS.list({ prefix: 'proto:' });
-  const protoKeys = protoList.keys.filter(k => isProtoKey(k.name)).map(k => k.name);
+  const protoKeys = [];
+  cursor = undefined;
+  do {
+    const page = await env.STATS.list({ prefix: 'proto:', cursor, limit: 1000 });
+    for (const k of page.keys) if (isProtoKey(k.name)) protoKeys.push(k.name);
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
   const protoRecs = typeof env.STATS.getMany === 'function'
     ? await env.STATS.getMany(protoKeys, 'json')
     : null;
@@ -80,6 +91,9 @@ export async function handleTrashPurge(request, env, ctx) {
 
   if (body.type === 'image') return purgeImageEndpoint(env, actor, body.key, ctx);
   if (body.type === 'proto') {
+    if (!actor.isAdmin && !actor.permissions?.canDelete) {
+      return Response.json({ error: 'Delete permission denied' }, { status: 403 });
+    }
     const meta = await env.STATS.get(`proto:${body.protoId}`, 'json');
     if (!meta) return Response.json({ error: 'Not found' }, { status: 404 });
     if (!actor.isAdmin && meta.owner !== actor.username) return Response.json({ error: 'Forbidden' }, { status: 403 });
@@ -129,9 +143,17 @@ async function restoreProto(env, actor, protoId) {
 
 async function purgeImageEndpoint(env, actor, key, ctx) {
   if (!key) return Response.json({ error: 'Missing key' }, { status: 400 });
+  // 彻底删除是不可逆操作，必须与 /delete 同一条权限线：账号没有 canDelete 时，
+  // 不能被 /api/trash/purge 绕过去直接物理删除。
+  if (!actor.isAdmin && !actor.permissions?.canDelete) {
+    return Response.json({ error: 'Delete permission denied' }, { status: 403 });
+  }
   const metaKey  = 'imgmeta:' + key;
   const existing = await env.STATS.getWithMetadata(metaKey, 'json');
   const md = existing?.metadata;
+  // 索引缺失（多为后台原始 R2 对象）时没有归属可判，普通用户一律拒绝 —— 否则任意
+  // 登录用户都能拿一个 key 把别人的裸对象硬删除。管理员仍可直接清理（同 delete.js）。
+  if (!md && !actor.isAdmin) return Response.json({ error: 'Not found' }, { status: 404 });
   if (md && !actor.isAdmin && md.owner !== actor.username) return Response.json({ error: 'Forbidden' }, { status: 403 });
   await purgeImage(env, key, md?.owner ?? actor.username);
   ctx?.waitUntil(cfBump(env.STATS, 'cf:r2a:' + cfMonth(), 1, true));

@@ -1,3 +1,5 @@
+import { listAllKeys } from '../kv-list.js';
+
 // ── Cache purge ────────────────────────────────────────────────────────────────
 
 /**
@@ -74,6 +76,50 @@ export async function refreshPageStatic(env, slug, origin) {
 
 const SLUG_RE = /^[a-zA-Z0-9_\-][a-zA-Z0-9_\-/]{0,119}$/;
 
+/**
+ * 校验并规范化页面的归属（projectId / groupId）。
+ *
+ * create 与 update 必须用同一套规则：历史上只有 create 校验，PATCH 可以随手把页面
+ * 挂到别人的项目、或不存在的分组下 —— 之后按项目过滤的列表里页面直接"消失"，
+ * 删项目/删分组时的清理也扫不到它。
+ */
+async function resolvePagePlacement(env, owner, projectId, groupId) {
+  let resolvedProjectId = projectId ?? null;
+  let resolvedGroupId = groupId ?? null;
+  if (resolvedProjectId) {
+    const proj = await env.STATS.get('proj:' + owner + ':' + resolvedProjectId, 'json');
+    if (!proj || proj.owner !== owner) return { error: '项目不存在或无权限' };
+  }
+  if (resolvedGroupId) {
+    // 扫该属主的全部分组（项目内 + 独立 _none_）
+    const found = await findOwnedGroup(env, owner, resolvedGroupId);
+    if (!found) return { error: '分组不存在或无权限' };
+    // auto-fill projectId from group when missing; reject mismatch
+    if (found.projectId) {
+      if (resolvedProjectId && resolvedProjectId !== found.projectId) {
+        return { error: '分组与项目不匹配' };
+      }
+      resolvedProjectId = found.projectId;
+    }
+  }
+  return { projectId: resolvedProjectId, groupId: resolvedGroupId };
+}
+
+/** 访问密码只保留 1-6 位字母数字（分享码形态）；空串表示「没有可用密码」 */
+function normalizeAccessPassword(value) {
+  return String(value ?? '').replace(/[^A-Za-z0-9]/g, '').slice(0, 6) || null;
+}
+
+async function findOwnedGroup(env, owner, groupId) {
+  const grpKv = await env.STATS.list({ prefix: 'grp:' + owner + ':' });
+  for (const k of grpKv.keys) {
+    if (!k.name.endsWith(':' + groupId)) continue;
+    const g = await env.STATS.get(k.name, 'json');
+    if (g && g.id === groupId && g.owner === owner) return g;
+  }
+  return null;
+}
+
 export async function listPages(env, ownerFilter) {
   // prefer userpages index; fallback to legacy scan (one-time lazy migration)
   if (ownerFilter) {
@@ -97,9 +143,9 @@ export async function listPages(env, ownerFilter) {
     }
   }
   // legacy path or admin (no owner filter)
-  const list = await env.STATS.list({ prefix: 'page:' });
+  const pageKeys = await listAllKeys(env.STATS, 'page:');
   const pages = await Promise.all(
-    list.keys.map(async k => {
+    pageKeys.map(async k => {
       const p = await env.STATS.get(k.name, 'json');
       return p ? {
         slug: k.name.slice(5),
@@ -149,10 +195,13 @@ export async function handleCreatePage(request, env, owner) {
   try { body = await request.json(); } catch { return Response.json({ error: 'Invalid JSON' }, { status: 400 }); }
 
   const { slug, title, content, type, isPublic, accessPassword, projectId, groupId } = body;
-  if (!slug || !SLUG_RE.test(slug)) {
+  // typeof 检查不能省：slug 传数字/数组时正则会先 toString 通过，随后 'page:' + slug
+  // 写进去的键永远读不回来；content 非字符串则存进 D1 后在 /p/ 渲染时 500。
+  if (typeof slug !== 'string' || !slug || !SLUG_RE.test(slug)) {
     return Response.json({ error: 'Invalid slug. Use letters, numbers, - _ / (max 120 chars)' }, { status: 400 });
   }
   if (!content) return Response.json({ error: 'content is required' }, { status: 400 });
+  if (typeof content !== 'string') return Response.json({ error: 'content must be a string' }, { status: 400 });
   if (!['markdown', 'html'].includes(type)) return Response.json({ error: 'type must be markdown or html' }, { status: 400 });
 
   const key = 'page:' + slug;
@@ -165,31 +214,10 @@ export async function handleCreatePage(request, env, owner) {
   }
 
   // validate projectId/groupId ownership (skip for admin — handled by caller)
-  let resolvedProjectId = projectId ?? null;
-  let resolvedGroupId = groupId ?? null;
-  if (resolvedProjectId) {
-    const proj = await env.STATS.get('proj:' + owner + ':' + resolvedProjectId, 'json');
-    if (!proj || proj.owner !== owner) return Response.json({ error: '项目不存在或无权限' }, { status: 400 });
-  }
-  if (resolvedGroupId) {
-    // scan all owner groups (project-bound + independent _none_)
-    const grpKv = await env.STATS.list({ prefix: 'grp:' + owner + ':' });
-    let found = null;
-    for (const k of grpKv.keys) {
-      if (k.name.endsWith(':' + resolvedGroupId)) {
-        const g = await env.STATS.get(k.name, 'json');
-        if (g && g.id === resolvedGroupId && g.owner === owner) { found = g; break; }
-      }
-    }
-    if (!found) return Response.json({ error: '分组不存在或无权限' }, { status: 400 });
-    // auto-fill projectId from group when missing; reject mismatch
-    if (found.projectId) {
-      if (resolvedProjectId && resolvedProjectId !== found.projectId) {
-        return Response.json({ error: '分组与项目不匹配' }, { status: 400 });
-      }
-      resolvedProjectId = found.projectId;
-    }
-  }
+  const placement = await resolvePagePlacement(env, owner, projectId, groupId);
+  if (placement.error) return Response.json({ error: placement.error }, { status: 400 });
+  const resolvedProjectId = placement.projectId;
+  const resolvedGroupId = placement.groupId;
 
   const pub = isPublic !== false;
   const now = Date.now();
@@ -210,7 +238,11 @@ export async function handleCreatePage(request, env, owner) {
     createdAt: now, updatedAt: now,
   };
   if (!pub && accessPassword) {
-    page.accessPassword = String(accessPassword).replace(/[^A-Za-z0-9]/g, '').slice(0, 6) || undefined;
+    const pwd = normalizeAccessPassword(accessPassword);
+    // 归一化后为空（例如只给了中文 / 符号）必须报错：以前会静默存成 undefined，
+    // 页面变成「私有且没有密码」→ 访问永远 403，作者也不知道哪里错了。
+    if (!pwd) return Response.json({ error: 'accessPassword must be 1-6 letters or numbers' }, { status: 400 });
+    page.accessPassword = pwd;
   }
 
   await env.STATS.put(key, JSON.stringify(page));
@@ -265,19 +297,39 @@ export async function handleUpdatePage(request, env, slug, callerUsername, isAdm
   try { body = await request.json(); } catch { return Response.json({ error: 'Invalid JSON' }, { status: 400 }); }
 
   if (body.title    != null) page.title    = body.title;
-  if (body.content  != null) page.content  = body.content;
-  if (body.type     != null) page.type     = body.type;
+  if (body.content  != null) {
+    if (typeof body.content !== 'string') return Response.json({ error: 'content must be a string' }, { status: 400 });
+    page.content = body.content;
+  }
+  if (body.type     != null) {
+    if (!['markdown', 'html'].includes(body.type)) {
+      return Response.json({ error: 'type must be markdown or html' }, { status: 400 });
+    }
+    page.type = body.type;
+  }
   if (body.isPublic != null) page.isPublic = !!body.isPublic;
   if (body.accessPassword !== undefined) {
-    page.accessPassword = body.accessPassword
-      ? String(body.accessPassword).replace(/[^A-Za-z0-9]/g, '').slice(0, 6) || undefined
-      : undefined;
+    if (!body.accessPassword) {
+      page.accessPassword = undefined;
+    } else {
+      const pwd = normalizeAccessPassword(body.accessPassword);
+      if (!pwd) return Response.json({ error: 'accessPassword must be 1-6 letters or numbers' }, { status: 400 });
+      page.accessPassword = pwd;
+    }
   }
   // public pages never keep access password
   if (page.isPublic) page.accessPassword = undefined;
-  // project/group reassignment
-  if (body.projectId !== undefined) page.projectId = body.projectId ?? null;
-  if (body.groupId   !== undefined) page.groupId   = body.groupId ?? null;
+  // project/group reassignment（与 create 同规则，不能挂到别人的项目 / 不存在的分组）
+  if (body.projectId !== undefined || body.groupId !== undefined) {
+    const placement = await resolvePagePlacement(
+      env, page.owner,
+      body.projectId !== undefined ? (body.projectId ?? null) : (page.projectId ?? null),
+      body.groupId   !== undefined ? (body.groupId   ?? null) : (page.groupId   ?? null),
+    );
+    if (placement.error) return Response.json({ error: placement.error }, { status: 400 });
+    page.projectId = placement.projectId;
+    page.groupId = placement.groupId;
+  }
   if (body.sort      !== undefined) page.sort      = body.sort;
   page.updatedAt = Date.now();
 
@@ -347,6 +399,8 @@ export async function handleReorderPages(request, env, callerUsername, isAdmin) 
     return !page.projectId;
   };
 
+  // slug → 真正写进 page 记录的 sort；索引只同步这些条目
+  const touched = new Map(); // owner -> Map(slug -> sort)
   for (let i = 0; i < order.length; i++) {
     const page = await env.STATS.get('page:' + order[i], 'json');
     if (!page) continue;
@@ -355,17 +409,23 @@ export async function handleReorderPages(request, env, callerUsername, isAdmin) 
     page.sort = i;
     page.updatedAt = Date.now();
     await env.STATS.put('page:' + order[i], JSON.stringify(page));
+    if (!touched.has(page.owner)) touched.set(page.owner, new Map());
+    touched.get(page.owner).set(order[i], i);
   }
 
-  // refresh userpages index for the owner
-  const owner = isAdmin ? null : callerUsername;
-  if (owner) {
-    const pageIdx = await env.STATS.get('userpages:' + owner, 'json') ?? [];
-    for (const slug of order) {
-      const idx = pageIdx.findIndex(p => p.slug === slug);
-      if (idx !== -1) pageIdx[idx].sort = order.indexOf(slug);
+  // 只回写真正改过的页面，且写到它自己的 owner 索引：
+  // 此前非管理员分支把 order 里每个 slug 都写成 0..n（越界页面/别人的页面索引被写脏），
+  // 管理员分支则完全不写索引（属主的列表顺序永远不更新）。
+  for (const [owner, bySlug] of touched) {
+    const pageIdx = await env.STATS.get('userpages:' + owner, 'json');
+    if (!Array.isArray(pageIdx)) continue;
+    let changed = false;
+    for (const entry of pageIdx) {
+      if (!bySlug.has(entry.slug)) continue;
+      entry.sort = bySlug.get(entry.slug);
+      changed = true;
     }
-    await env.STATS.put('userpages:' + owner, JSON.stringify(pageIdx));
+    if (changed) await env.STATS.put('userpages:' + owner, JSON.stringify(pageIdx));
   }
 
   return Response.json({ ok: true });
@@ -431,9 +491,9 @@ async function ensureUserPagesIndex(env, owner) {
   if (existing) return existing;
 
   // one-time lazy build from page: prefix scan
-  const list = await env.STATS.list({ prefix: 'page:' });
+  const pageKeys = await listAllKeys(env.STATS, 'page:');
   const pages = [];
-  for (const k of list.keys) {
+  for (const k of pageKeys) {
     const p = await env.STATS.get(k.name, 'json');
     if (p && p.owner === owner) {
       pages.push({

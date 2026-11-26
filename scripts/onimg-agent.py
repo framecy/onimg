@@ -46,7 +46,7 @@ def load_config():
 
 def save_config(cfg):
     os.makedirs(_cfg_dir, mode=0o700, exist_ok=True)
-    with open(CONFIG_FILE, 'w') as f:
+    with open(CONFIG_FILE, 'w', encoding='utf-8') as f:
         f.write('ONIMG_URL=%s\n' % cfg['ONIMG_URL'])
 
 
@@ -55,14 +55,14 @@ def load_token():
         return os.environ['ONIMG_TOKEN'].strip()
     if not os.path.exists(TOKEN_FILE):
         return ''
-    with open(TOKEN_FILE) as f:
+    with open(TOKEN_FILE, encoding='utf-8') as f:
         return f.read().strip()
 
 
 def save_token(token):
     os.makedirs(_cfg_dir, mode=0o700, exist_ok=True)
     fd = os.open(TOKEN_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, 'w') as f:
+    with os.fdopen(fd, 'w', encoding='utf-8') as f:
         f.write(token)
 
 
@@ -362,7 +362,7 @@ def cmd_update(args):
 
     old = ''
     try:
-        with open(target) as f:
+        with open(target, encoding='utf-8') as f:
             old = f.read()
     except Exception:
         pass
@@ -371,7 +371,7 @@ def cmd_update(args):
              ['已是最新（v%s）' % AGENT_VERSION])
 
     tmp = target + '.new'
-    with open(tmp, 'w') as f:
+    with open(tmp, 'w', encoding='utf-8') as f:
         f.write(new_src)
     try:
         compile(new_src, target, 'exec')
@@ -495,6 +495,26 @@ def cmd_tree(args):
     guard(run, args)
 
 
+def _safe_rel_path(rel):
+    """把服务端给的原型文件相对路径收窄成「只能落在备份目录里面」。
+
+    服务端上传时已经滤过 `/` 开头与 `..` 段（src/proto/upload.js 的
+    hasDotDotSegment），但历史数据里可能还留着更早写进去的条目；而 pull 是
+    os.path.join(dest_dir, rel) 直接落盘 —— 一个 `../../x` 就能写到备份目录
+    之外（Windows 上还有 `C:/x` 这种绝对路径）。备份工具不该无条件信任远端
+    清单，这里按服务端同一套规则再过一遍，不安全的条目直接丢掉。
+    """
+    s = str(rel or '').replace('\\', '/')
+    if not s or s.startswith('/') or s.endswith('/'):
+        return None
+    parts = s.split('/')
+    if any(p in ('', '.', '..') for p in parts):
+        return None
+    if ':' in parts[0]:          # C:/x 这种盘符绝对路径（Windows）
+        return None
+    return s
+
+
 def _fetch_proto_files(proto):
     """返回 [(相对路径, 下载 URL)]，只覆盖当前版本（历史版本的字节早就被覆盖了）。"""
     proto_id = proto['protoId']
@@ -504,6 +524,9 @@ def _fetch_proto_files(proto):
     base = load_config()['ONIMG_URL']
     out = []
     for rel in paths:
+        rel = _safe_rel_path(rel)
+        if rel is None:
+            continue
         quoted = urllib.parse.quote(rel, safe='/')
         out.append((rel, '%s/proto/%s/%s' % (base, urllib.parse.quote(proto_id), quoted)))
     return out
@@ -537,7 +560,7 @@ def cmd_get(args):
                     emit(args, {'ok': True, 'slug': ident, 'title': page.get('title'), 'content': text})
                 sys.stdout.write(text)
                 sys.exit(0)
-            with open(dest, 'w') as f:
+            with open(dest, 'w', encoding='utf-8') as f:
                 f.write(text)
             emit(args, {'ok': True, 'path': os.path.abspath(dest), 'slug': ident, 'title': page.get('title')},
                  ['已保存 %s' % dest])
@@ -580,7 +603,7 @@ def cmd_pull(args):
         out_dir = args.output or 'onimg-backup'
         os.makedirs(out_dir, exist_ok=True)
         if idx is not None:
-            with open(os.path.join(out_dir, 'index.json'), 'w') as f:
+            with open(os.path.join(out_dir, 'index.json'), 'w', encoding='utf-8') as f:
                 json.dump(idx, f, ensure_ascii=False, indent=2)
 
         want = args.kind or ('all' if args.all or not args.ref else None)
@@ -623,7 +646,7 @@ def cmd_pull(args):
                     errors.append({'proto': proto['protoId'], 'error': str(e)})
 
         if idx is not None:
-            with open(os.path.join(out_dir, 'tree.json'), 'w') as f:
+            with open(os.path.join(out_dir, 'tree.json'), 'w', encoding='utf-8') as f:
                 json.dump({k: idx[k] for k in ('projects', 'groups', 'counts', 'account')}, f, ensure_ascii=False, indent=2)
 
         # 计数器要加锁：+= 是「读-改-写」，8 个线程并发会丢更新。
@@ -656,7 +679,7 @@ def cmd_pull(args):
                 if kind == 'page':
                     page = api('GET', '/api/pages/' + urllib.parse.quote(src))
                     os.makedirs(os.path.dirname(dest) or '.', exist_ok=True)
-                    with open(dest, 'w') as f:
+                    with open(dest, 'w', encoding='utf-8') as f:
                         f.write(page.get('content') or '')
                     nbytes = os.path.getsize(dest)
                 else:
@@ -1412,6 +1435,16 @@ def build_parser():
 
 
 def main(argv=None):
+    # 控制台 / 管道编码跟系统 locale 走：Docker 里 LANG 未设（ASCII）、Windows
+    # 的 cp1252 都会让中文标题、中文错误信息在 print 时抛 UnicodeEncodeError，
+    # 把一次正常的 pull 变成一整屏 Traceback。--json 的消费方（Agent）本来
+    # 就按 UTF-8 解析，所以这里统一成 UTF-8；reconfigure 不存在（被替换成
+    # StringIO 之类的流）时静默跳过，不影响功能。
+    for _stream in (sys.stdout, sys.stderr):
+        try:
+            _stream.reconfigure(encoding='utf-8')
+        except Exception:
+            pass
     args = build_parser().parse_args(argv)
     try:
         args.func(args)

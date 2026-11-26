@@ -139,7 +139,7 @@ def browser_login(base_url):
             tok = params.get('token', [''])[0]
             ok_html = ('<html><body style="font-family:system-ui;text-align:center;'
                        'padding:60px;background:#0a0a0a;color:#f5f5f5">'
-                       '<h2 style="color:#34d399">授权成功</h2>'
+                       '<h2 style="color:#3fb950">授权成功</h2>'
                        '<p style="color:#b5b5b5">可以关闭此窗口，返回终端继续操作。</p>'
                        '</body></html>').encode()
             self.send_response(200)
