@@ -454,8 +454,8 @@ grep -n 'table-fixed' src/admin-page.js            # 仪表盘 Top10 三张表�
 - [x] `npx vitest run` 全绿，新增 `test/features/mobile-contract.test.js`（32 项静态契约）
 - [x] `node --check src/page.js` / `src/admin-page.js` + `render-smoke`（16 项）通过
 - [x] 每个任务卡独立 commit，提交信息 `feat(mobile): T<id> …`
-- [~] `docs/design-system.md` / `docs/mobile-design.md` / `preview.html` 三处一致——前两处已回写，
-  `preview.html` 由子智能体同步中
+- [x] `docs/design-system.md` / `docs/mobile-design.md` / `preview.html` 三处一致——DS 新增 §13、
+  移动端文档同步口径，`preview.html` 按 §13 逐条对齐（390 五前台屏 + 五后台屏实测，1280 桌面不变）
 - [x] `AGENTS.md` 的「移动端适配」章节仍准确（胶囊 60/圆角 30/12/12+安全区、Toast 84、16px、44 热区、图标 20 均与实现一致）
 - [x] 交付说明写清：做了什么、如何验证（命令）、未做的（含非目标）、已知限制
 
@@ -467,6 +467,7 @@ grep -n 'table-fixed' src/admin-page.js            # 仪表盘 Top10 三张表�
 | M1 前台外壳 | `6a96567` | 胶囊底栏/抽屉/动作面板/⋯/Lightbox/分批渲染 |
 | M3 后台 | `041644e` | 5 Tab（复用 `mob-tabbar`）、九张表卡片化、抽屉、批量条、设置分组 |
 | M4 公开页 + 文档 + 契约 | `d24113a` | 阅读页/原型页/设备授权页、DS §13、契约测试 |
+| 收尾修正 | `041644e`、`53edb8e`、`ced3e33`、`6431360`、`b5a7512` | 后台胶囊底栏统一、Tab 横滑、preview 对齐、视口记录 |
 
 **仍未做（非目标或需真机）**：T4.4 首屏体积（可选，未做）、真机 iOS/Android 回归、
 320–768 其余视口自动化、后台九张卡片在真实数据下的走查（本地无管理员 token，用 fixture 验过渲染不报错）。
