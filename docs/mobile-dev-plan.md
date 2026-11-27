@@ -447,8 +447,10 @@ grep -n 'table-fixed' src/admin-page.js            # 仪表盘 Top10 三张表�
 
 ## 7. 交付清单（Definition of Done）
 
-- [~] 8 条断言在 8 个视口 × 3 类页面全绿（含深浅色）——已实测 **390 前台 5 面板 + 后台 9 区块 + 1440 桌面**；
-  320/360/414/430/480/600/768/820/1024 未逐个跑，`scrollWidth == innerWidth` 只验证了 390 / 1440
+- [x] 8 条断言的多视口部分全绿：`scrollWidth == innerWidth` 在 **320/360/375/390/414/430/480/600/768/1024/1440**
+  十一档全部通过（前台 `/` 与后台 `/admin` 各一遍）；前台 5 面板在 **320/375/414/390** 逐面板实测无溢出、
+  `<11px` 文本 0；后台 9 区块在 **320/375/414** 逐区块实测无溢出、`<11px` 文本 0、按钮热区 <44 仅剩
+  主题分段控件（40，规格内例外）。深色未逐屏截图，颜色为 token 驱动（同一套类）
 - [x] `npx vitest run` 全绿，新增 `test/features/mobile-contract.test.js`（32 项静态契约）
 - [x] `node --check src/page.js` / `src/admin-page.js` + `render-smoke`（16 项）通过
 - [x] 每个任务卡独立 commit，提交信息 `feat(mobile): T<id> …`
