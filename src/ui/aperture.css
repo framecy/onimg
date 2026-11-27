@@ -124,8 +124,8 @@
   --z-sticky: 30;
   --z-dropdown: 40;
   --z-modal: 50;
-  --z-toast: 60;
-  --z-lightbox: 70;
+  --z-toast: 70;
+  --z-lightbox: 60;
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -316,4 +316,32 @@ select {
   background-position: right 12px center;
   background-size: 12px 12px;
   padding-right: 32px;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   移动端基础层（< 768px）
+   规格：docs/mobile-design.md §5 / docs/mobile-dev-plan.md T0.1
+   此段刻意「未分层」——裸 CSS 优先级高于 utilities 层，用来一次性压过
+   text-sm / h-9 / px-3 这类工具类；放进 @layer 反而会被 utilities 覆盖。
+   ───────────────────────────────────────────────────────────── */
+@media (max-width: 767px) {
+  /* 防 iOS 横屏/聚焦时整页字号被二次缩放 */
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  /* 阻断 iOS 橡皮筋把弹层背后的页面一起拖走 */
+  body { overscroll-behavior-y: contain; }
+
+  /* 16px 是 iOS 聚焦缩放的硬下限，不能降。显大用「紧凑密度」补偿：
+     行高 20、字距 -.011em、内边距 10/12（docs/mobile-design.md §5.4） */
+  input, select, textarea {
+    font-size: 16px;
+    line-height: 1.25rem;
+    letter-spacing: -.011em;
+  }
+  input:not([type="checkbox"]):not([type="radio"]), select { min-height: 44px; }
+  textarea { padding: 10px 12px; }
+
+  /* 触摸设备不要蓝色高亮块 */
+  button, a { -webkit-tap-highlight-color: transparent; }
+  /* 横滑到头不触发浏览器返回手势 */
+  [class*="overflow-x-auto"], [class*="overflow-auto"] { overscroll-behavior-x: contain; }
 }
