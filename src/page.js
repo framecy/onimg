@@ -138,13 +138,14 @@ export function renderPage(env = {}) {
 </head>
 <body class="min-h-screen max-w-full overflow-x-hidden bg-bg font-sans font-[450] text-tx antialiased">
 <div class="mob-header fixed inset-x-0 top-0 z-20 flex h-12 items-center gap-3 border-b border-bd bg-bg-2 px-4 md:hidden">
-  <div class="text-lg font-bold text-tx">Onimg</div>
+  <div class="text-[15px] font-semibold tracking-[-.01em] text-tx">Onimg</div>
   <div class="flex-1"></div>
-  <button class="flex h-8 w-8 items-center justify-center rounded-sm border border-bd bg-transparent text-tx-2 cursor-pointer transition hover:border-bd-2 hover:text-tx" id="mobHamburger" aria-label="账号"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="5.3" r="3"/><path d="M2 14.2c0-3.2 2.7-5.4 6-5.4s6 2.2 6 5.4"/></svg></button>
+  <button class="relative flex h-8 w-8 items-center justify-center rounded-sm border border-bd bg-transparent text-tx-2 cursor-pointer transition after:absolute after:-inset-1.5 after:content-[''] hover:border-bd-2 hover:text-tx" id="mobHamburger" aria-label="账号" aria-expanded="false" aria-controls="sidebar"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="5.3" r="3"/><path d="M2 14.2c0-3.2 2.7-5.4 6-5.4s6 2.2 6 5.4"/></svg></button>
 </div>
-<div class="sidebar-mask fixed inset-0 z-[9] hidden bg-black/60 [&.show]:block" id="sidebarMask"></div>
+<div class="sidebar-mask fixed inset-0 z-[24] hidden bg-black/60 [&.show]:block" id="sidebarMask"></div>
 <div class="flex min-h-screen">
-  <aside class="fixed left-0 top-12 bottom-auto md:top-0 md:bottom-0 z-10 flex w-60 max-h-[calc(100vh-3rem)] md:max-h-none shrink-0 -translate-x-60 flex-col overflow-y-auto rounded-br-xl md:rounded-none border-r border-b md:border-b-0 border-bd bg-bg-2 shadow-lg md:shadow-none transition-transform duration-[.22s] ease-in-out md:translate-x-0 [&.open]:translate-x-0 [&.open]:z-[25]" id="sidebar">
+  <aside class="fixed z-10 flex shrink-0 flex-col overflow-y-auto bg-bg-2 shadow-lg transition-transform duration-[.22s] ease-in-out max-md:inset-x-0 max-md:bottom-0 max-md:top-auto max-md:w-full max-md:max-h-[85dvh] max-md:translate-y-full max-md:rounded-t-xl max-md:border-t max-md:border-bd max-md:pb-[env(safe-area-inset-bottom)] max-md:shadow-[0_-8px_30px_rgba(0,0,0,.35)] md:left-0 md:top-0 md:bottom-0 md:w-60 md:translate-x-0 md:rounded-none md:border-r md:border-b-0 md:border-bd md:shadow-none [&.open]:z-[25] max-md:[&.open]:translate-y-0" id="sidebar">
+    <div class="mx-auto mt-2 mb-1 h-1 w-9 rounded-full bg-bd-2 md:hidden" aria-hidden="true"></div>
     <div class="flex items-center gap-2 border-b border-bd px-4 pt-4 pb-4">
       <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-brand/30 bg-gradient-to-br from-[#242836] to-[#14161d] text-sm font-extrabold tracking-[-.01em] text-white shadow-[0_3px_10px_rgba(0,0,0,.45)]">O</div>
       <div class="flex flex-col gap-px">
@@ -170,37 +171,37 @@ export function renderPage(env = {}) {
     </div>
     <div class="border-t border-bd px-2 pt-2 pb-3">
       <div class="theme-switch flex w-full items-stretch gap-1 rounded-sm border border-bd-2 bg-bg-2 p-1">
-        <button class="theme-opt flex flex-1 cursor-pointer items-center justify-center rounded-sm border-none bg-transparent py-2 text-tx-3 transition [&.active]:bg-bg-5 [&.active]:text-tx hover:text-tx" data-theme-val="system" title="跟随系统"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="2.5" width="13" height="9" rx="1"/><line x1="5.5" y1="13.5" x2="10.5" y2="13.5"/><line x1="8" y1="11.5" x2="8" y2="13.5"/></svg></button>
-        <button class="theme-opt flex flex-1 cursor-pointer items-center justify-center rounded-sm border-none bg-transparent py-2 text-tx-3 transition [&.active]:bg-bg-5 [&.active]:text-tx hover:text-tx" data-theme-val="light" title="浅色"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="3"/><line x1="8" y1="1" x2="8" y2="2.3"/><line x1="8" y1="13.7" x2="8" y2="15"/><line x1="1" y1="8" x2="2.3" y2="8"/><line x1="13.7" y1="8" x2="15" y2="8"/><line x1="3.05" y1="3.05" x2="3.96" y2="3.96"/><line x1="12.04" y1="12.04" x2="12.95" y2="12.95"/><line x1="3.05" y1="12.95" x2="3.96" y2="12.04"/><line x1="12.04" y1="3.96" x2="12.95" y2="3.05"/></svg></button>
-        <button class="theme-opt flex flex-1 cursor-pointer items-center justify-center rounded-sm border-none bg-transparent py-2 text-tx-3 transition [&.active]:bg-bg-5 [&.active]:text-tx hover:text-tx" data-theme-val="dark" title="暗色"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 9.5A6 6 0 1 1 6.5 2.5a5 5 0 0 0 7 7z"/></svg></button>
+        <button class="theme-opt flex flex-1 cursor-pointer items-center justify-center rounded-sm border-none bg-transparent py-2 max-md:min-h-10 text-tx-3 transition [&.active]:bg-bg-5 [&.active]:text-tx hover:text-tx" data-theme-val="system" title="跟随系统"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="2.5" width="13" height="9" rx="1"/><line x1="5.5" y1="13.5" x2="10.5" y2="13.5"/><line x1="8" y1="11.5" x2="8" y2="13.5"/></svg></button>
+        <button class="theme-opt flex flex-1 cursor-pointer items-center justify-center rounded-sm border-none bg-transparent py-2 max-md:min-h-10 text-tx-3 transition [&.active]:bg-bg-5 [&.active]:text-tx hover:text-tx" data-theme-val="light" title="浅色"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="3"/><line x1="8" y1="1" x2="8" y2="2.3"/><line x1="8" y1="13.7" x2="8" y2="15"/><line x1="1" y1="8" x2="2.3" y2="8"/><line x1="13.7" y1="8" x2="15" y2="8"/><line x1="3.05" y1="3.05" x2="3.96" y2="3.96"/><line x1="12.04" y1="12.04" x2="12.95" y2="12.95"/><line x1="3.05" y1="12.95" x2="3.96" y2="12.04"/><line x1="12.04" y1="3.96" x2="12.95" y2="3.05"/></svg></button>
+        <button class="theme-opt flex flex-1 cursor-pointer items-center justify-center rounded-sm border-none bg-transparent py-2 max-md:min-h-10 text-tx-3 transition [&.active]:bg-bg-5 [&.active]:text-tx hover:text-tx" data-theme-val="dark" title="暗色"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 9.5A6 6 0 1 1 6.5 2.5a5 5 0 0 0 7 7z"/></svg></button>
       </div>
     </div>
   </aside>
 
-  <nav class="mob-tabbar fixed inset-x-0 bottom-0 z-20 flex min-h-16 items-stretch border-t border-bd bg-bg-2/95 backdrop-blur-md md:hidden" id="mobTabbar">
-    <button class="tab active relative flex flex-1 flex-col items-center justify-center gap-2 overflow-hidden border-none bg-transparent pt-2 text-tx-3 transition active:scale-95 [&.active]:text-brand" style="padding-bottom:calc(.5rem + env(safe-area-inset-bottom))" data-tab="gallery-pub">
+  <nav class="mob-tabbar" id="mobTabbar" aria-label="主导航">
+    <button type="button" class="tab active relative flex flex-1 flex-col items-center justify-center gap-1 overflow-hidden rounded-full border-none bg-transparent text-tx-3 transition active:scale-95 [&.active]:text-[color:var(--blue)]" data-tab="gallery-pub" aria-current="page">
       <span class="flex h-5 w-5 items-center justify-center [&_svg]:h-5 [&_svg]:w-5"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.5"/><ellipse cx="8" cy="8" rx="2.8" ry="6.5"/><line x1="1.5" y1="8" x2="14.5" y2="8"/></svg></span>
       <span class="text-2xs font-semibold leading-none">公开</span>
     </button>
-    <button class="tab relative flex flex-1 flex-col items-center justify-center gap-2 overflow-hidden border-none bg-transparent pt-2 text-tx-3 transition active:scale-95 [&.active]:text-brand" style="padding-bottom:calc(.5rem + env(safe-area-inset-bottom))" data-tab="upload">
+    <button type="button" class="tab relative flex flex-1 flex-col items-center justify-center gap-1 overflow-hidden rounded-full border-none bg-transparent text-tx-3 transition active:scale-95 [&.active]:text-[color:var(--blue)]" data-tab="upload">
       <span class="flex h-5 w-5 items-center justify-center [&_svg]:h-5 [&_svg]:w-5"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="14" x2="8" y2="3"/><polyline points="3.5,7.5 8,3 12.5,7.5"/></svg></span>
       <span class="text-2xs font-semibold leading-none">上传</span>
     </button>
-    <button class="tab relative flex flex-1 flex-col items-center justify-center gap-2 overflow-hidden border-none bg-transparent pt-2 text-tx-3 transition active:scale-95 [&.active]:text-brand" style="padding-bottom:calc(.5rem + env(safe-area-inset-bottom))" data-tab="gallery-mine">
+    <button type="button" class="tab relative flex flex-1 flex-col items-center justify-center gap-1 overflow-hidden rounded-full border-none bg-transparent text-tx-3 transition active:scale-95 [&.active]:text-[color:var(--blue)]" data-tab="gallery-mine">
       <span class="flex h-5 w-5 items-center justify-center [&_svg]:h-5 [&_svg]:w-5"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="2.5" width="14" height="11" rx="1.5"/><circle cx="5.2" cy="6.3" r="1.3"/><path d="M1.5 11l4-4 2.5 2.5 2-2 4.5 4.5"/></svg></span>
       <span class="text-2xs font-semibold leading-none">我的</span>
     </button>
-    <button class="tab relative flex flex-1 flex-col items-center justify-center gap-2 overflow-hidden border-none bg-transparent pt-2 text-tx-3 transition active:scale-95 [&.active]:text-brand" style="padding-bottom:calc(.5rem + env(safe-area-inset-bottom))" data-tab="pages">
+    <button type="button" class="tab relative flex flex-1 flex-col items-center justify-center gap-1 overflow-hidden rounded-full border-none bg-transparent text-tx-3 transition active:scale-95 [&.active]:text-[color:var(--blue)]" data-tab="pages">
       <span class="flex h-5 w-5 items-center justify-center [&_svg]:h-5 [&_svg]:w-5"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 1h7l4 4v10H3V1z"/><polyline points="10,1 10,5 14,5"/><line x1="4" y1="8" x2="12" y2="8"/><line x1="4" y1="11" x2="9" y2="11"/></svg></span>
       <span class="text-2xs font-semibold leading-none">页面</span>
     </button>
-    <button class="tab relative flex flex-1 flex-col items-center justify-center gap-2 overflow-hidden border-none bg-transparent pt-2 text-tx-3 transition active:scale-95 [&.active]:text-brand" style="padding-bottom:calc(.5rem + env(safe-area-inset-bottom))" data-tab="protos">
+    <button type="button" class="tab relative flex flex-1 flex-col items-center justify-center gap-1 overflow-hidden rounded-full border-none bg-transparent text-tx-3 transition active:scale-95 [&.active]:text-[color:var(--blue)]" data-tab="protos">
       <span class="flex h-5 w-5 items-center justify-center [&_svg]:h-5 [&_svg]:w-5"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2h12v5l-8 8H2V2z"/><line x1="5" y1="2" x2="5" y2="5"/><line x1="8" y1="2" x2="8" y2="4"/><line x1="11" y1="2" x2="11" y2="5"/></svg></span>
       <span class="text-2xs font-semibold leading-none">原型</span>
     </button>
   </nav>
 
-  <div class="flex min-w-0 flex-1 flex-col min-h-screen bg-bg pt-12 pb-16 md:ml-60 md:pt-0 md:pb-0">
+  <div class="flex min-w-0 flex-1 flex-col min-h-screen bg-bg pt-12 pb-[calc(96px+env(safe-area-inset-bottom))] md:ml-60 md:pt-0 md:pb-0">
 
   <!-- Login overlay -->
   <div class="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-0 backdrop-blur-[8px] md:items-center md:p-6" id="loginOverlay" style="display:none">
@@ -223,7 +224,7 @@ export function renderPage(env = {}) {
     </div>
   </div>
 
-  <main class="mx-auto w-full max-w-[1600px] px-4 pt-4 pb-12 mob:px-5 md:px-6 md:pt-8 lg:px-8">
+  <main class="mx-auto w-full max-w-[1600px] px-4 pt-4 pb-0 mob:px-5 md:px-6 md:pt-8 md:pb-12 lg:px-8">
     <!-- Public Gallery -->
     <div class="panel active hidden [&.active]:block" id="panel-gallery-pub">
       <div class="page-header flex flex-wrap items-end gap-3 border-b border-bd mb-6 gap-4 pb-4 md:mb-8 md:pb-6">
@@ -245,20 +246,20 @@ export function renderPage(env = {}) {
           <div class="text-sm font-medium tracking-[.01em] text-tx-3">支持 JPG / PNG / GIF / WebP / SVG，单文件 10 MB 内</div>
         </div>
       </div>
-      <div class="quota-bar mb-4 flex gap-5 rounded-md border border-bd bg-bg-3 px-4 py-3 text-sm shadow-none" id="quotaBar" style="display:none">
+      <div class="quota-bar mb-4 flex gap-5 rounded-md border border-bd bg-bg-3 px-4 py-3 text-sm shadow-none max-md:grid max-md:grid-cols-2 max-md:gap-2" id="quotaBar" style="display:none">
         <span class="font-medium text-tx-2">今日 <strong class="font-mono font-bold text-tx" id="qDaily">—</strong></span>
         <span class="font-medium text-tx-2">总计 <strong class="font-mono font-bold text-tx" id="qTotal">—</strong></span>
-        <span class="text-tx-3" id="qLimits"></span>
+        <span class="text-tx-3 max-md:col-span-2" id="qLimits"></span>
       </div>
-      <div class="drop-zone group mb-4 cursor-pointer border border-dashed border-bd-2 bg-transparent px-5 py-9 text-center text-tx-3 transition hover:border-tx-2 hover:bg-white/[.03] hover:text-tx [&.over]:border-tx-2 [&.over]:bg-white/[.03] [&.over]:text-tx mob:px-5 mob:py-10 md:mb-4 md:px-9 md:py-16 rounded-md" id="dropZone">
+      <div class="drop-zone group mb-4 cursor-pointer border border-dashed border-bd-2 bg-transparent px-5 py-9 text-center text-tx-3 transition hover:border-tx-2 hover:bg-white/[.03] hover:text-tx [&.over]:border-tx-2 [&.over]:bg-white/[.03] [&.over]:text-tx mob:px-5 mob:py-10 md:mb-4 md:px-9 md:py-16 rounded-md max-md:flex max-md:h-24 max-md:items-center max-md:justify-center max-md:px-4 max-md:py-0" id="dropZone">
         <input class="hidden" type="file" id="fileInput" accept="image/*" multiple>
-        <svg class="dz-icon mx-auto mb-4 block h-10 w-10 text-tx-3 transition-colors duration-200 group-hover:text-tx group-[.over]:text-tx" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <svg class="dz-icon mx-auto mb-4 block h-10 w-10 text-tx-3 transition-colors duration-200 group-hover:text-tx group-[.over]:text-tx max-md:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="16 16 12 12 8 16"></polyline>
           <line x1="12" y1="12" x2="12" y2="21"></line>
           <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"></path>
         </svg>
-        <p class="text-lg font-medium text-inherit" id="dropZoneHint">点击或拖拽图片上传</p>
-        <small class="block mt-2 text-sm">JPG · PNG · GIF · WebP · SVG · 可多次添加</small>
+        <p class="text-lg font-medium text-inherit max-md:text-md" id="dropZoneHint">点击或拖拽图片上传</p>
+        <small class="block mt-2 text-sm max-md:hidden">JPG · PNG · GIF · WebP · SVG · 可多次添加</small>
       </div>
       <div class="upload-queue hidden flex-col gap-2 mb-2 [&.show]:flex" id="uploadQueue"></div>
       <div class="flex items-center gap-2 mb-2 text-sm text-tx-3">
@@ -294,24 +295,28 @@ export function renderPage(env = {}) {
         </div>
       </div>
       <div class="toolbar flex flex-col items-stretch gap-3 mb-5 md:flex-row md:items-center md:gap-2 md:mb-6">
-        <input class="search-input w-full rounded-sm border border-bd bg-bg-3 px-3 py-2 font-sans text-sm text-tx outline-none transition focus:border-bd-focus focus:shadow-[0_0_0_3px_var(--color-brand-ring)] md:w-60" id="mineSearch" type="text" placeholder="搜索文件名或标签…">
-        <select class="search-input w-full rounded-sm border border-bd bg-bg-3 px-3 py-2 font-sans text-sm text-tx outline-none transition focus:border-bd-focus focus:shadow-[0_0_0_3px_var(--color-brand-ring)] md:w-60 !w-auto cursor-pointer" id="mineVisFilter">
+        <input class="search-input w-full rounded-sm border border-bd bg-bg-3 px-3 py-2 font-sans text-sm text-tx outline-none transition focus:border-bd-focus focus:shadow-[0_0_0_3px_var(--color-brand-ring)] md:w-60" id="mineSearch" type="search" enterkeyhint="search" placeholder="搜索文件名或标签…">
+        <div class="grid grid-cols-2 gap-2 md:contents">
+        <select class="search-input w-full min-w-0 rounded-sm border border-bd bg-bg-3 px-3 py-2 font-sans text-sm text-tx outline-none transition focus:border-bd-focus focus:shadow-[0_0_0_3px_var(--color-brand-ring)] md:w-60 !w-auto cursor-pointer" id="mineVisFilter">
           <option value="all">全部</option>
           <option value="public">仅公开</option>
           <option value="private">仅私密</option>
         </select>
-        <select class="search-input w-full rounded-sm border border-bd bg-bg-3 px-3 py-2 font-sans text-sm text-tx outline-none transition focus:border-bd-focus focus:shadow-[0_0_0_3px_var(--color-brand-ring)] md:w-60 !w-auto cursor-pointer" id="mineSort">
+        <select class="search-input w-full min-w-0 rounded-sm border border-bd bg-bg-3 px-3 py-2 font-sans text-sm text-tx outline-none transition focus:border-bd-focus focus:shadow-[0_0_0_3px_var(--color-brand-ring)] md:w-60 !w-auto cursor-pointer" id="mineSort">
           <option value="new">最新优先</option>
           <option value="old">最早优先</option>
           <option value="big">体积降序</option>
           <option value="name">名称排序</option>
         </select>
-        <div class="flex-1"></div>
-        <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" id="mineSelectToggle">选择</button>
-        <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" id="trashBtn"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5a1 1 0 0 0 1 .9h4.6a1 1 0 0 0 1-.9L12 4"/></svg>回收站</button>
-        <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" id="refreshMine">刷新</button>
+        </div>
+        <div class="flex-1 max-md:hidden"></div>
+        <div class="flex items-center gap-2 md:contents">
+        <button class="inline-flex min-h-8 max-md:min-h-11 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx max-md:flex-1" id="mineSelectToggle">选择</button>
+        <button class="inline-flex min-h-8 max-md:min-h-11 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx max-md:flex-1" id="trashBtn"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5a1 1 0 0 0 1 .9h4.6a1 1 0 0 0 1-.9L12 4"/></svg>回收站</button>
+        <button class="inline-flex min-h-8 max-md:min-h-11 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx max-md:flex-1" id="refreshMine">刷新</button>
+        </div>
       </div>
-      <div class="batch-bar flex flex-wrap items-center gap-2 mb-4 rounded-md border border-bd-2 bg-bg-3 px-3 py-2" id="mineBatchBar" style="display:none">
+      <div class="batch-bar mobile-bulkbar flex flex-wrap items-center gap-2 mb-4 rounded-md border border-bd-2 bg-bg-3 px-3 py-2" id="mineBatchBar" style="display:none">
         <label class="flex cursor-pointer items-center gap-2 select-none text-sm text-tx-2"><input type="checkbox" id="mineSelectAll"> 全选</label>
         <span class="font-mono text-sm text-tx-3" id="mineSelCount">已选 0</span>
         <div class="flex-1"></div>
@@ -343,14 +348,20 @@ export function renderPage(env = {}) {
           <div class="page-title mb-2 text-xl font-extrabold tracking-[-.03em] text-tx md:text-2xl">我的页面</div>
           <div class="text-sm font-medium tracking-[.01em] text-tx-3">托管的 Markdown / HTML 文档</div>
         </div>
-        <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx max-md:flex-1 !px-3 !py-2 !text-sm" id="newProjectBtn">+ 项目</button>
-        <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx max-md:flex-1 !px-3 !py-2 !text-sm" id="newGroupBtn">+ 分组</button>
-        <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx max-md:flex-1 !px-3 !py-2 !text-sm" id="importPageBtn">导入</button>
-        <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-transparent bg-accent px-3 py-2 text-sm font-semibold leading-tight text-tx-inv transition hover:bg-accent-hover  disabled:cursor-not-allowed disabled:bg-bg-5 disabled:text-tx-3 disabled:shadow-none max-md:flex-1 !px-3 !py-2 !text-sm" id="newPageBtn">+ 新建页面</button>
+        <div class="hidden items-center gap-2 md:flex">
+        <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx !px-3 !py-2 !text-sm" id="newProjectBtn">+ 项目</button>
+        <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx !px-3 !py-2 !text-sm" id="newGroupBtn">+ 分组</button>
+        <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx !px-3 !py-2 !text-sm" id="importPageBtn">导入</button>
+        <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-transparent bg-accent px-3 py-2 text-sm font-semibold leading-tight text-tx-inv transition hover:bg-accent-hover  disabled:cursor-not-allowed disabled:bg-bg-5 disabled:text-tx-3 disabled:shadow-none !px-3 !py-2 !text-sm" id="newPageBtn">+ 新建页面</button>
+        </div>
+        <button class="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-sm border border-bd bg-bg-4 text-tx transition hover:border-bd-2 md:hidden" aria-label="新建" onclick="openPageCreateSheet()">
+          <svg class="h-5 w-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><line x1="8" y1="3" x2="8" y2="13"/><line x1="3" y1="8" x2="13" y2="8"/></svg>
+        </button>
       </div>
       <div class="toolbar flex flex-col items-stretch gap-3 mb-5 md:flex-row md:items-center md:gap-2 md:mb-6">
-        <input class="search-input w-full rounded-sm border border-bd bg-bg-3 px-3 py-2 font-sans text-sm text-tx outline-none transition focus:border-bd-focus focus:shadow-[0_0_0_3px_var(--color-brand-ring)] md:w-60" id="pageSearch" type="text" placeholder="搜索标题或 slug…">
-        <select class="search-input w-full rounded-sm border border-bd bg-bg-3 px-3 py-2 font-sans text-sm text-tx outline-none transition focus:border-bd-focus focus:shadow-[0_0_0_3px_var(--color-brand-ring)] md:w-60 !w-auto cursor-pointer" id="pageProjectFilter">
+        <input class="search-input w-full rounded-sm border border-bd bg-bg-3 px-3 py-2 font-sans text-sm text-tx outline-none transition focus:border-bd-focus focus:shadow-[0_0_0_3px_var(--color-brand-ring)] md:w-60" id="pageSearch" type="search" enterkeyhint="search" placeholder="搜索标题或 slug…">
+        <div class="grid grid-cols-2 gap-2 md:contents">
+        <select class="search-input w-full min-w-0 rounded-sm border border-bd bg-bg-3 px-3 py-2 font-sans text-sm text-tx outline-none transition focus:border-bd-focus focus:shadow-[0_0_0_3px_var(--color-brand-ring)] md:w-60 !w-auto cursor-pointer" id="pageProjectFilter">
           <option value="all">全部项目</option>
         </select>
         <select class="search-input w-full rounded-sm border border-bd bg-bg-3 px-3 py-2 font-sans text-sm text-tx outline-none transition focus:border-bd-focus focus:shadow-[0_0_0_3px_var(--color-brand-ring)] md:w-60 !w-auto cursor-pointer" id="pageTypeFilter">
@@ -358,11 +369,14 @@ export function renderPage(env = {}) {
           <option value="markdown">Markdown</option>
           <option value="html">HTML</option>
         </select>
-        <div class="flex-1"></div>
-        <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx !text-sm" id="pageSelectToggle">选择</button>
-        <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx !text-sm" id="refreshPages">刷新</button>
+        </div>
+        <div class="flex-1 max-md:hidden"></div>
+        <div class="flex items-center gap-2 md:contents">
+        <button class="inline-flex min-h-8 max-md:min-h-11 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx !text-sm max-md:flex-1" id="pageSelectToggle">选择</button>
+        <button class="inline-flex min-h-8 max-md:min-h-11 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx !text-sm max-md:flex-1" id="refreshPages">刷新</button>
+        </div>
       </div>
-      <div class="page-batch-bar hidden flex-wrap items-center gap-2 mb-3 rounded-md border border-bd-2 bg-bg-3 px-3 py-2 text-sm text-tx-2 [&.show]:flex" id="pageBatchBar">
+      <div class="page-batch-bar mobile-bulkbar hidden flex-wrap items-center gap-2 mb-3 rounded-md border border-bd-2 bg-bg-3 px-3 py-2 text-sm text-tx-2 [&.show]:flex" id="pageBatchBar">
         <label class="flex items-center gap-2 cursor-pointer select-none"><input type="checkbox" id="pageSelectAll"> 全选</label>
         <span id="pageSelCount">已选 0</span>
         <div class="flex-1"></div>
@@ -394,9 +408,9 @@ export function renderPage(env = {}) {
           <div class="proto-upload-box mb-4 cursor-pointer rounded-md border-2 border-dashed border-bd-2 bg-white/[.012] px-4 py-7 text-center text-tx-3 transition hover:border-tx-2 hover:bg-white/[.03] hover:text-tx [&.over]:border-tx-2 [&.over]:bg-white/[.03] [&.over]:text-tx" id="protoDropZone">
             <input class="hidden" type="file" id="protoFileInput" accept=".zip,application/zip,application/x-zip-compressed">
             <input class="hidden" type="file" id="protoFolderInput" webkitdirectory multiple>
-            <p class="text-tx text-lg font-medium">点击选择 <strong>ZIP 文件</strong>，或拖拽文件夹到此处</p>
+            <p class="text-tx text-lg font-medium max-md:text-md">点击选择 <strong>ZIP 文件</strong><span class="max-md:hidden">，或拖拽文件夹到此处</span></p>
             <small class="block mt-2 text-tx-3 text-sm">支持 AxureRP 导出目录（自动打包）或 ZIP 文件，最大 50 MB</small>
-            <div class="flex gap-2 justify-center mt-3">
+            <div class="flex gap-2 justify-center mt-3 max-md:hidden">
               <button class="rounded-sm border border-bd-2 bg-bg-3 px-3 py-2 font-sans text-sm font-medium text-tx-2 cursor-pointer" type="button" onclick="event.stopPropagation();document.getElementById('protoFileInput').click()">选择 ZIP</button>
               <button class="rounded-sm border border-bd-2 bg-bg-3 px-3 py-2 font-sans text-sm font-medium text-tx-2 cursor-pointer" type="button" onclick="event.stopPropagation();document.getElementById('protoFolderInput').click()">选择文件夹</button>
             </div>
@@ -413,7 +427,7 @@ export function renderPage(env = {}) {
         </div>
       </div>
 
-      <div class="bg-bg-3 border border-bd rounded-md overflow-x-auto">
+      <div class="bg-bg-3 border border-bd rounded-md overflow-x-auto max-md:hidden">
         <table class="w-full border-collapse text-sm [&_td]:border-b [&_td]:border-bd [&_td]:px-3 [&_td]:py-2 [&_td]:align-middle [&_td]:text-tx [&_tr:last-child_td]:border-b-0 [&_tr:hover_td]:bg-bg-hover">
           <thead><tr>
             <th class="h-10 whitespace-nowrap border-b border-bd-2 bg-bg-2 px-3 py-2 text-left text-2xs font-bold uppercase tracking-[.11em] text-tx-2 w-9 !text-tx-3">#</th><th class="h-10 whitespace-nowrap border-b border-bd-2 bg-bg-2 px-3 py-2 text-left text-2xs font-bold uppercase tracking-[.11em] text-tx-2">名称</th><th class="h-10 whitespace-nowrap border-b border-bd-2 bg-bg-2 px-3 py-2 text-left text-2xs font-bold uppercase tracking-[.11em] text-tx-2">文件数</th><th class="h-10 whitespace-nowrap border-b border-bd-2 bg-bg-2 px-3 py-2 text-left text-2xs font-bold uppercase tracking-[.11em] text-tx-2">大小</th><th class="h-10 whitespace-nowrap border-b border-bd-2 bg-bg-2 px-3 py-2 text-left text-2xs font-bold uppercase tracking-[.11em] text-tx-2">密码</th><th class="h-10 whitespace-nowrap border-b border-bd-2 bg-bg-2 px-3 py-2 text-left text-2xs font-bold uppercase tracking-[.11em] text-tx-2">版本</th><th class="h-10 whitespace-nowrap border-b border-bd-2 bg-bg-2 px-3 py-2 text-left text-2xs font-bold uppercase tracking-[.11em] text-tx-2">访问</th><th class="h-10 whitespace-nowrap border-b border-bd-2 bg-bg-2 px-3 py-2 text-left text-2xs font-bold uppercase tracking-[.11em] text-tx-2">上传时间</th><th class="h-10 whitespace-nowrap border-b border-bd-2 bg-bg-2 px-3 py-2 text-left text-2xs font-bold uppercase tracking-[.11em] text-tx-2">更新时间</th><th class="h-10 whitespace-nowrap border-b border-bd-2 bg-bg-2 px-3 py-2 text-left text-2xs font-bold uppercase tracking-[.11em] text-tx-2"></th>
@@ -421,6 +435,7 @@ export function renderPage(env = {}) {
           <tbody id="protoTableBody"><tr><td class="text-center text-tx-3 p-8" colspan="10">加载中…</td></tr></tbody>
         </table>
       </div>
+      <div class="flex flex-col gap-2 md:hidden" id="protoCards"></div>
       <div class="p-12 text-center text-md font-medium text-tx-3 mt-3" id="protoEmpty" style="display:none">暂无原型，请上传 ZIP 文件</div>
     </div>
   </main>
@@ -435,7 +450,7 @@ export function renderPage(env = {}) {
 
 <!-- Proto Edit Modal -->
 <div class="fixed inset-0 z-50 hidden items-end justify-center bg-overlay p-0 backdrop-blur-[8px] md:items-center md:p-6 [&.show]:flex" id="protoEditModal">
-  <div class="flex w-full max-w-full max-h-[100dvh] flex-col overflow-hidden rounded-t-xl rounded-b-none border border-bd-2 bg-bg-4 shadow md:max-h-[96vh] md:max-w-[480px] md:rounded-lg">
+  <div class="flex w-full max-w-full max-h-[100dvh] flex-col overflow-hidden rounded-t-[24px] rounded-b-none border border-bd-2 bg-bg-4 shadow md:max-h-[96vh] md:max-w-[480px] md:rounded-lg">
     <div class="flex shrink-0 items-center border-b border-bd px-5 py-4">
       <h3 class="flex-1 text-lg font-bold text-tx tracking-[-.01em]" id="protoEditTitle">编辑原型</h3>
       <button class="flex h-8 w-8 items-center justify-center rounded-sm border border-bd bg-bg-5 font-sans text-md text-tx-2 transition hover:border-bd-focus hover:text-tx" id="protoEditClose"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg></button>
@@ -462,7 +477,7 @@ export function renderPage(env = {}) {
       </div>
       <div class="mt-2 text-sm text-red" id="peErr"></div>
     </div>
-    <div class="flex shrink-0 justify-end gap-2 border-t border-bd px-5 py-3">
+    <div class="sheet-foot flex shrink-0 justify-end gap-2 border-t border-bd px-5 py-3">
       <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" id="protoEditCancel">取消</button>
       <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-transparent bg-accent px-3 py-2 text-sm font-semibold leading-tight text-tx-inv transition hover:bg-accent-hover  disabled:cursor-not-allowed disabled:bg-bg-5 disabled:text-tx-3 disabled:shadow-none" id="protoEditSave">保存</button>
     </div>
@@ -471,7 +486,7 @@ export function renderPage(env = {}) {
 
 <!-- Proto content update modal -->
 <div class="fixed inset-0 z-50 hidden items-end justify-center bg-overlay p-0 backdrop-blur-[8px] md:items-center md:p-6 [&.show]:flex" id="protoUpdateModal">
-  <div class="flex w-full max-w-full max-h-[100dvh] flex-col overflow-hidden rounded-t-xl rounded-b-none border border-bd-2 bg-bg-4 shadow md:max-h-[96vh] md:max-w-[520px] md:rounded-lg">
+  <div class="flex w-full max-w-full max-h-[100dvh] flex-col overflow-hidden rounded-t-[24px] rounded-b-none border border-bd-2 bg-bg-4 shadow md:max-h-[96vh] md:max-w-[520px] md:rounded-lg">
     <div class="flex shrink-0 items-center border-b border-bd px-5 py-4">
       <h3 class="flex-1 text-lg font-bold text-tx tracking-[-.01em]">更新原型内容</h3>
       <button class="flex h-8 w-8 items-center justify-center rounded-sm border border-bd bg-bg-5 font-sans text-md text-tx-2 transition hover:border-bd-focus hover:text-tx" id="protoUpdateClose"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg></button>
@@ -492,7 +507,7 @@ export function renderPage(env = {}) {
       <div class="hidden text-sm text-tx-2 mt-1 mb-1 min-h-[1.2em]" id="puStatusText"></div>
       <div class="mt-2 text-sm text-red" id="puErr"></div>
     </div>
-    <div class="flex shrink-0 justify-end gap-2 border-t border-bd px-5 py-3">
+    <div class="sheet-foot flex shrink-0 justify-end gap-2 border-t border-bd px-5 py-3">
       <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" id="protoUpdateCancel">取消</button>
       <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-transparent bg-accent px-3 py-2 text-sm font-semibold leading-tight text-tx-inv transition hover:bg-accent-hover  disabled:cursor-not-allowed disabled:bg-bg-5 disabled:text-tx-3 disabled:shadow-none" id="protoUpdateUpload" disabled>上传新版本</button>
     </div>
@@ -501,7 +516,7 @@ export function renderPage(env = {}) {
 
 <!-- Change Password Modal -->
 <div class="fixed inset-0 z-50 hidden items-end justify-center bg-overlay p-0 backdrop-blur-[8px] md:items-center md:p-6 [&.show]:flex" id="changePwdModal">
-  <div class="flex w-full max-w-full max-h-[100dvh] flex-col overflow-hidden rounded-t-xl rounded-b-none border border-bd-2 bg-bg-4 shadow md:max-h-[96vh] md:max-w-[380px] md:rounded-lg">
+  <div class="flex w-full max-w-full max-h-[100dvh] flex-col overflow-hidden rounded-t-[24px] rounded-b-none border border-bd-2 bg-bg-4 shadow md:max-h-[96vh] md:max-w-[380px] md:rounded-lg">
     <div class="flex shrink-0 items-center border-b border-bd px-5 py-4">
       <h3 class="flex-1 text-lg font-bold text-tx tracking-[-.01em]">修改密码</h3>
       <button class="flex h-8 w-8 items-center justify-center rounded-sm border border-bd bg-bg-5 font-sans text-md text-tx-2 transition hover:border-bd-focus hover:text-tx" id="changePwdClose"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg></button>
@@ -512,7 +527,7 @@ export function renderPage(env = {}) {
       <div class="flex flex-col gap-1 mb-4"><label class="text-2xs font-bold uppercase tracking-[.1em] text-tx-3">确认新密码</label><input class="w-full rounded-sm border border-bd bg-bg-2 px-3 py-2 font-sans text-sm text-tx outline-none transition focus:border-bd-focus focus:bg-bg focus:shadow-[0_0_0_3px_var(--color-brand-ring)]" type="password" id="cpConfirm" placeholder="再次输入新密码" autocomplete="new-password"></div>
       <div class="text-red text-sm min-h-4" id="cpErr"></div>
     </div>
-    <div class="flex shrink-0 justify-end gap-2 border-t border-bd px-5 py-3">
+    <div class="sheet-foot flex shrink-0 justify-end gap-2 border-t border-bd px-5 py-3">
       <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" id="changePwdCancel">取消</button>
       <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-transparent bg-accent px-3 py-2 text-sm font-semibold leading-tight text-tx-inv transition hover:bg-accent-hover  disabled:cursor-not-allowed disabled:bg-bg-5 disabled:text-tx-3 disabled:shadow-none" id="changePwdSave">确认修改</button>
     </div>
@@ -521,7 +536,7 @@ export function renderPage(env = {}) {
 
 <!-- Proto Version History & Diff Modal (user) -->
 <div class="fixed inset-0 z-50 hidden items-end justify-center bg-overlay p-0 backdrop-blur-[8px] md:items-center md:p-6 [&.show]:flex" id="userProtoVersionModal">
-  <div class="flex h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-xl rounded-b-none border border-bd-2 bg-bg-4 shadow md:h-[85vh] md:max-h-[85vh] md:max-w-[860px] md:rounded-lg">
+  <div class="flex h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-[24px] rounded-b-none border border-bd-2 bg-bg-4 shadow md:h-[85vh] md:max-h-[85vh] md:max-w-[860px] md:rounded-lg">
     <div class="flex shrink-0 items-center border-b border-bd px-5 py-4">
       <h3 class="flex-1 text-lg font-bold text-tx tracking-[-.01em]">版本历史 <span class="text-xs text-tx-3 font-normal" id="upvmTitle"></span></h3>
       <button class="flex h-8 w-8 items-center justify-center rounded-sm border border-bd bg-bg-5 font-sans text-md text-tx-2 transition hover:border-bd-focus hover:text-tx" id="upvmClose"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg></button>
@@ -545,19 +560,20 @@ export function renderPage(env = {}) {
 
 <!-- Lightbox -->
 <div class="lightbox fixed inset-0 z-[60] hidden items-center justify-center bg-overlay md:p-6 [&.show]:flex" id="lightbox">
-  <button class="absolute right-[14px] top-3 z-[102] flex h-8 w-8 items-center justify-center rounded-sm border border-bd bg-bg-5 text-md text-tx-2 transition hover:border-bd-focus hover:text-tx" id="lbClose"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg></button>
+  <button class="absolute right-[14px] top-3 z-[102] flex h-8 w-8 items-center justify-center rounded-sm border border-bd bg-bg-5 text-md text-tx-2 transition after:absolute after:-inset-1.5 after:content-[''] hover:border-bd-focus hover:text-tx" id="lbClose"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg></button>
   <button class="absolute left-[14px] top-1/2 z-[101] flex h-16 w-10 -translate-y-1/2 items-center justify-center rounded-sm border border-bd-2 bg-black/60 text-3xl text-tx transition hover:border-bd-focus hover:bg-bg-hover max-md:hidden" id="lbPrev">‹</button>
   <button class="absolute right-[14px] top-1/2 z-[101] flex h-16 w-10 -translate-y-1/2 items-center justify-center rounded-sm border border-bd-2 bg-black/60 text-3xl text-tx transition hover:border-bd-focus hover:bg-bg-hover max-md:hidden" id="lbNext">›</button>
+  <div class="pointer-events-none absolute left-1/2 top-3 z-[102] -translate-x-1/2 rounded-full bg-black/55 px-3 py-1 font-mono text-2xs font-bold text-white md:hidden" id="lbCounter" style="display:none"></div>
   <div class="w-full max-w-[760px] overflow-hidden rounded-lg border border-bd-2 bg-bg-4 shadow max-md:h-full max-md:max-w-none max-md:flex max-md:flex-col max-md:rounded-none max-md:border-none" id="lbCard">
     <div class="flex min-h-[280px] max-h-[55vh] items-center justify-center bg-bg-2 max-md:h-0 max-md:max-h-none max-md:min-h-0 max-md:flex-1 max-md:touch-none" id="lbImgWrap"><img class="max-h-[55vh] max-w-full object-contain max-md:h-full max-md:max-h-full" id="lbImg" src="" alt=""></div>
-    <div class="px-4 py-3">
+    <div class="px-4 py-3 max-md:pb-[calc(12px+env(safe-area-inset-bottom))]">
       <div class="truncate text-sm font-medium text-tx-2" id="lbName" style="display:none"></div>
       <div class="break-all font-mono text-md text-tx" id="lbKey"></div>
-      <div class="mt-3 flex gap-2">
+      <div class="mt-3 flex gap-2 max-md:grid max-md:grid-cols-2 max-md:gap-2">
         <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" id="lbCopy">复制链接</button>
         <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" id="lbMd">复制 MD</button>
         <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" id="lbBbcode">复制 BBCode</button>
-        <div class="flex-1"></div>
+        <div class="flex-1 max-md:hidden"></div>
         <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-red-r bg-red-g px-3 py-2 text-sm font-semibold leading-tight text-red transition hover:bg-red-r" id="lbDelete" style="display:none">删除</button>
       </div>
     </div>
@@ -617,7 +633,7 @@ export function renderPage(env = {}) {
         <textarea class="w-full min-h-[240px] resize-y rounded-sm border border-bd-2 bg-bg-2 px-3 py-3 font-mono text-sm leading-[1.7] text-tx" id="pmContent" rows="10" placeholder="# Hello World\n\n写点什么…"></textarea>
       </div>
     </div>
-    <div class="flex shrink-0 justify-end gap-2 border-t border-bd px-5 py-3">
+    <div class="sheet-foot flex shrink-0 justify-end gap-2 border-t border-bd px-5 py-3">
       <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" id="pageModalCancel">取消</button>
       <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-transparent bg-accent px-3 py-2 text-sm font-semibold leading-tight text-tx-inv transition hover:bg-accent-hover  disabled:cursor-not-allowed disabled:bg-bg-5 disabled:text-tx-3 disabled:shadow-none" id="pageModalSave">创建</button>
     </div>
@@ -626,7 +642,7 @@ export function renderPage(env = {}) {
 
 <!-- Project Modal -->
 <div class="fixed inset-0 z-50 hidden items-end justify-center bg-overlay p-0 backdrop-blur-[8px] md:items-center md:p-6 [&.show]:flex" id="projectModal">
-  <div class="flex w-full max-w-full max-h-[100dvh] flex-col overflow-hidden rounded-t-xl rounded-b-none border border-bd-2 bg-bg-4 shadow md:max-h-[96vh] md:max-w-[420px] md:rounded-lg">
+  <div class="flex w-full max-w-full max-h-[100dvh] flex-col overflow-hidden rounded-t-[24px] rounded-b-none border border-bd-2 bg-bg-4 shadow md:max-h-[96vh] md:max-w-[420px] md:rounded-lg">
     <div class="flex shrink-0 items-center border-b border-bd px-5 py-4">
       <h3 class="flex-1 text-lg font-bold text-tx tracking-[-.01em]" id="projModalTitle">新建项目</h3>
       <button class="flex h-8 w-8 items-center justify-center rounded-sm border border-bd bg-bg-5 font-sans text-md text-tx-2 transition hover:border-bd-focus hover:text-tx" id="projModalClose"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg></button>
@@ -634,7 +650,7 @@ export function renderPage(env = {}) {
     <div class="modal-body flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-5 max-h-[calc(100dvh-140px)] md:max-h-none md:py-4 md:px-5">
       <div class="flex flex-col gap-1 mb-4"><label class="text-2xs font-bold uppercase tracking-[.1em] text-tx-3">项目名称</label><input class="w-full rounded-sm border border-bd bg-bg-2 px-3 py-2 font-sans text-sm text-tx outline-none transition focus:border-bd-focus focus:bg-bg focus:shadow-[0_0_0_3px_var(--color-brand-ring)]" type="text" id="projName" placeholder="我的知识库" maxlength="64"></div>
     </div>
-    <div class="flex shrink-0 justify-end gap-2 border-t border-bd px-5 py-3">
+    <div class="sheet-foot flex shrink-0 justify-end gap-2 border-t border-bd px-5 py-3">
       <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" id="projModalCancel">取消</button>
       <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-transparent bg-accent px-3 py-2 text-sm font-semibold leading-tight text-tx-inv transition hover:bg-accent-hover  disabled:cursor-not-allowed disabled:bg-bg-5 disabled:text-tx-3 disabled:shadow-none" id="projModalSave">创建</button>
     </div>
@@ -643,7 +659,7 @@ export function renderPage(env = {}) {
 
 <!-- Group Modal -->
 <div class="fixed inset-0 z-50 hidden items-end justify-center bg-overlay p-0 backdrop-blur-[8px] md:items-center md:p-6 [&.show]:flex" id="groupModal">
-  <div class="flex w-full max-w-full max-h-[100dvh] flex-col overflow-hidden rounded-t-xl rounded-b-none border border-bd-2 bg-bg-4 shadow md:max-h-[96vh] md:max-w-[420px] md:rounded-lg">
+  <div class="flex w-full max-w-full max-h-[100dvh] flex-col overflow-hidden rounded-t-[24px] rounded-b-none border border-bd-2 bg-bg-4 shadow md:max-h-[96vh] md:max-w-[420px] md:rounded-lg">
     <div class="flex shrink-0 items-center border-b border-bd px-5 py-4">
       <h3 class="flex-1 text-lg font-bold text-tx tracking-[-.01em]" id="grpModalTitle">新建分组</h3>
       <button class="flex h-8 w-8 items-center justify-center rounded-sm border border-bd bg-bg-5 font-sans text-md text-tx-2 transition hover:border-bd-focus hover:text-tx" id="grpModalClose"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg></button>
@@ -655,7 +671,7 @@ export function renderPage(env = {}) {
         <select class="w-full rounded-sm border border-bd bg-bg-2 px-3 py-2 font-sans text-sm text-tx outline-none transition focus:border-bd-focus focus:bg-bg focus:shadow-[0_0_0_3px_var(--color-brand-ring)]" id="grpProjectId"><option value="">-- 独立分组 --</option></select>
       </div>
     </div>
-    <div class="flex shrink-0 justify-end gap-2 border-t border-bd px-5 py-3">
+    <div class="sheet-foot flex shrink-0 justify-end gap-2 border-t border-bd px-5 py-3">
       <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" id="grpModalCancel">取消</button>
       <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-transparent bg-accent px-3 py-2 text-sm font-semibold leading-tight text-tx-inv transition hover:bg-accent-hover  disabled:cursor-not-allowed disabled:bg-bg-5 disabled:text-tx-3 disabled:shadow-none" id="grpModalSave">创建</button>
     </div>
@@ -664,7 +680,7 @@ export function renderPage(env = {}) {
 
 <!-- Page batch move modal -->
 <div class="fixed inset-0 z-50 hidden items-end justify-center bg-overlay p-0 backdrop-blur-[8px] md:items-center md:p-6 [&.show]:flex" id="pageMoveModal">
-  <div class="flex w-full max-w-full max-h-[100dvh] flex-col overflow-hidden rounded-t-xl rounded-b-none border border-bd-2 bg-bg-4 shadow md:max-h-[96vh] md:max-w-[420px] md:rounded-lg">
+  <div class="flex w-full max-w-full max-h-[100dvh] flex-col overflow-hidden rounded-t-[24px] rounded-b-none border border-bd-2 bg-bg-4 shadow md:max-h-[96vh] md:max-w-[420px] md:rounded-lg">
     <div class="flex shrink-0 items-center border-b border-bd px-5 py-4">
       <h3 class="flex-1 text-lg font-bold text-tx tracking-[-.01em]">批量移动</h3>
       <button class="flex h-8 w-8 items-center justify-center rounded-sm border border-bd bg-bg-5 font-sans text-md text-tx-2 transition hover:border-bd-focus hover:text-tx" id="pageMoveModalClose"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg></button>
@@ -679,7 +695,7 @@ export function renderPage(env = {}) {
         <select class="w-full rounded-sm border border-bd bg-bg-2 px-3 py-2 font-sans text-sm text-tx outline-none transition focus:border-bd-focus focus:bg-bg focus:shadow-[0_0_0_3px_var(--color-brand-ring)]" id="pageMoveGroup"><option value="">-- 无 --</option></select>
       </div>
     </div>
-    <div class="flex shrink-0 justify-end gap-2 border-t border-bd px-5 py-3">
+    <div class="sheet-foot flex shrink-0 justify-end gap-2 border-t border-bd px-5 py-3">
       <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" id="pageMoveModalCancel">取消</button>
       <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-transparent bg-accent px-3 py-2 text-sm font-semibold leading-tight text-tx-inv transition hover:bg-accent-hover  disabled:cursor-not-allowed disabled:bg-bg-5 disabled:text-tx-3 disabled:shadow-none" id="pageMoveModalSave">移动</button>
     </div>
@@ -688,7 +704,7 @@ export function renderPage(env = {}) {
 
 <!-- Import Markdown / HTML Modal -->
 <div class="fixed inset-0 z-50 hidden items-end justify-center bg-overlay p-0 backdrop-blur-[8px] md:items-center md:p-6 [&.show]:flex" id="importModal">
-  <div class="flex w-full max-w-full max-h-[100dvh] flex-col overflow-hidden rounded-t-xl rounded-b-none border border-bd-2 bg-bg-4 shadow md:max-h-[96vh] md:max-w-[520px] md:rounded-lg">
+  <div class="flex w-full max-w-full max-h-[100dvh] flex-col overflow-hidden rounded-t-[24px] rounded-b-none border border-bd-2 bg-bg-4 shadow md:max-h-[96vh] md:max-w-[520px] md:rounded-lg">
     <div class="flex shrink-0 items-center border-b border-bd px-5 py-4">
       <h3 class="flex-1 text-lg font-bold text-tx tracking-[-.01em]">导入页面</h3>
       <button class="flex h-8 w-8 items-center justify-center rounded-sm border border-bd bg-bg-5 font-sans text-md text-tx-2 transition hover:border-bd-focus hover:text-tx" id="importModalClose"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg></button>
@@ -722,7 +738,7 @@ export function renderPage(env = {}) {
         </div>
       </div>
     </div>
-    <div class="flex shrink-0 justify-end gap-2 border-t border-bd px-5 py-3">
+    <div class="sheet-foot flex shrink-0 justify-end gap-2 border-t border-bd px-5 py-3">
       <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" id="importModalCancel">取消</button>
       <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-transparent bg-accent px-3 py-2 text-sm font-semibold leading-tight text-tx-inv transition hover:bg-accent-hover  disabled:cursor-not-allowed disabled:bg-bg-5 disabled:text-tx-3 disabled:shadow-none" id="importModalSave" disabled>导入</button>
     </div>
@@ -731,7 +747,7 @@ export function renderPage(env = {}) {
 
 <!-- Tag Editor Modal -->
 <div class="fixed inset-0 z-50 hidden items-end justify-center bg-overlay p-0 backdrop-blur-[8px] md:items-center md:p-6 [&.show]:flex" id="tagModal">
-  <div class="flex w-full max-w-full max-h-[100dvh] flex-col overflow-hidden rounded-t-xl rounded-b-none border border-bd-2 bg-bg-4 shadow md:max-h-[96vh] md:max-w-[420px] md:rounded-lg">
+  <div class="flex w-full max-w-full max-h-[100dvh] flex-col overflow-hidden rounded-t-[24px] rounded-b-none border border-bd-2 bg-bg-4 shadow md:max-h-[96vh] md:max-w-[420px] md:rounded-lg">
     <div class="flex shrink-0 items-center border-b border-bd px-5 py-4">
       <h3 class="flex-1 text-lg font-bold text-tx tracking-[-.01em]">编辑标签 <span class="text-xs text-tx-3 font-normal" id="tagModalTarget"></span></h3>
       <button class="flex h-8 w-8 items-center justify-center rounded-sm border border-bd bg-bg-5 font-sans text-md text-tx-2 transition hover:border-bd-focus hover:text-tx" id="tagModalClose"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg></button>
@@ -744,7 +760,7 @@ export function renderPage(env = {}) {
       </div>
       <div class="mt-2 text-sm text-red" id="tagErr"></div>
     </div>
-    <div class="flex shrink-0 justify-end gap-2 border-t border-bd px-5 py-3">
+    <div class="sheet-foot flex shrink-0 justify-end gap-2 border-t border-bd px-5 py-3">
       <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" id="tagModalCancel">取消</button>
       <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-transparent bg-accent px-3 py-2 text-sm font-semibold leading-tight text-tx-inv transition hover:bg-accent-hover  disabled:cursor-not-allowed disabled:bg-bg-5 disabled:text-tx-3 disabled:shadow-none" id="tagModalSave">保存</button>
     </div>
@@ -753,7 +769,7 @@ export function renderPage(env = {}) {
 
 <!-- Trash / Recycle Bin Modal -->
 <div class="fixed inset-0 z-50 hidden items-end justify-center bg-overlay p-0 backdrop-blur-[8px] md:items-center md:p-6 [&.show]:flex" id="trashModal">
-  <div class="flex h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-xl rounded-b-none border border-bd-2 bg-bg-4 shadow md:h-[86vh] md:max-h-[86vh] md:max-w-[760px] md:rounded-lg">
+  <div class="flex h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-[24px] rounded-b-none border border-bd-2 bg-bg-4 shadow md:h-[86vh] md:max-h-[86vh] md:max-w-[760px] md:rounded-lg">
     <div class="flex shrink-0 items-center border-b border-bd px-5 py-4">
       <h3 class="flex-1 text-lg font-bold text-tx tracking-[-.01em]">回收站 <span class="text-xs text-tx-3 font-normal">删除项保留 30 天，到期自动清除</span></h3>
       <button class="flex h-8 w-8 items-center justify-center rounded-sm border border-bd bg-bg-5 font-sans text-md text-tx-2 transition hover:border-bd-focus hover:text-tx" id="trashClose"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg></button>
@@ -763,6 +779,21 @@ export function renderPage(env = {}) {
 </div>
 
 <div class="toast fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-6 left-1/2 z-[70] -translate-x-1/2 translate-y-20 w-max max-w-[calc(100vw-32px)] whitespace-normal break-words text-center rounded-sm border border-bd-2 bg-bg-3 px-4 py-2 font-sans text-sm font-medium text-tx shadow-sm transition-transform duration-300 ease-[cubic-bezier(.34,1.56,.64,1)] [&.show]:translate-y-0 [&.t-success]:border-green-r [&.t-success]:text-green [&.t-warn]:border-amber-r [&.t-warn]:text-amber [&.t-error]:border-red-r [&.t-error]:text-red" id="toast"></div>
+
+<!-- 移动端通用动作 / 选择面板（§6.3 的「⋯」与 §6.5 的筛选 sheet 共用） -->
+<div class="fixed inset-0 z-50 hidden items-end justify-center bg-overlay p-0 backdrop-blur-[8px] md:items-center md:p-6 [&.show]:flex" id="actionSheet">
+  <div class="flex max-h-[92dvh] w-full max-w-full flex-col overflow-hidden rounded-t-[24px] rounded-b-none border border-bd-2 bg-bg-4 shadow md:max-h-[80vh] md:max-w-[420px] md:rounded-lg md:border">
+    <div class="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-bd-2 md:hidden" aria-hidden="true"></div>
+    <div class="flex items-center justify-between gap-3 px-4 pt-3 pb-1">
+      <div class="truncate text-md font-bold text-tx" id="actionSheetTitle">操作</div>
+      <button class="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-bd bg-bg-5 text-tx-2 after:absolute after:-inset-1.5 after:content-['']" id="actionSheetClose" aria-label="关闭"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg></button>
+    </div>
+    <div class="min-h-0 flex-1 overflow-y-auto px-2 py-1" id="actionSheetBody"></div>
+    <div class="border-t border-bd px-2 pt-2" style="padding-bottom:calc(.5rem + env(safe-area-inset-bottom))">
+      <button class="w-full rounded-sm border border-bd bg-bg-4 px-4 py-3 text-sm font-semibold text-tx-2 transition active:bg-bg-5" id="actionSheetCancel">取消</button>
+    </div>
+  </div>
+</div>
 
 <script>
   ${PROTO_ENGINE_JS}
@@ -1302,13 +1333,17 @@ export function renderPage(env = {}) {
     document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
     document.querySelectorAll('.panel').forEach(x => x.classList.remove('active'));
     targets.forEach(t => t.classList.add('active'));
+    document.querySelectorAll('#mobTabbar .tab').forEach(btn => {
+      if (btn.dataset.tab === name) btn.setAttribute('aria-current', 'page');
+      else btn.removeAttribute('aria-current');
+    });
+    showTabbar();
     document.getElementById('panel-' + name).classList.add('active');
     if (name === 'gallery-mine') loadMineGallery();
     if (name === 'pages') loadPages();
     if (name === 'protos') loadProtos();
     // Auto-close mobile sidebar on selection
-    document.getElementById('sidebar').classList.remove('open');
-    document.getElementById('sidebarMask').classList.remove('show');
+    closeSidebar();
   }
   document.querySelectorAll('.tab').forEach(t => {
     t.addEventListener('click', (e) => {
@@ -1321,18 +1356,127 @@ export function renderPage(env = {}) {
       t.appendChild(r);
       r.addEventListener('animationend', () => r.remove());
       activateTab(t.dataset.tab);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   });
 
-  // Mobile sidebar toggle
-  document.getElementById('mobHamburger').addEventListener('click', () => {
-    document.getElementById('sidebar').classList.toggle('open');
-    document.getElementById('sidebarMask').classList.toggle('show');
+  // Mobile sidebar（账号抽屉）：打开时锁滚动，避免背后页面跟着滑
+  const sidebarEl = document.getElementById('sidebar');
+  const sidebarMaskEl = document.getElementById('sidebarMask');
+  function closeSidebar() {
+    if (!sidebarEl.classList.contains('open')) return;
+    sidebarEl.classList.remove('open');
+    sidebarMaskEl.classList.remove('show');
+    document.getElementById('mobHamburger').setAttribute('aria-expanded', 'false');
+    unlockScroll();
+  }
+  function toggleSidebar() {
+    if (sidebarEl.classList.contains('open')) { closeSidebar(); return; }
+    sidebarEl.classList.add('open');
+    sidebarMaskEl.classList.add('show');
+    document.getElementById('mobHamburger').setAttribute('aria-expanded', 'true');
+    lockScroll();
+  }
+  document.getElementById('mobHamburger').addEventListener('click', toggleSidebar);
+  sidebarMaskEl.addEventListener('click', closeSidebar);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSidebar(); });
+
+  // 底栏上滑收起 / 下滑展示（§4.2）：阈值 6px，scrollTop ≤ 24 常显
+  let _tabAcc = 0, _tabLastY = window.scrollY;
+  function showTabbar() {
+    _tabAcc = 0;
+    if (bulkModeActive()) return;      // 批量条与胶囊互斥（§6.4）：选择模式中不再自动展开
+    document.getElementById('mobTabbar').classList.remove('hide');
+  }
+  function hideTabbar() { document.getElementById('mobTabbar').classList.add('hide'); }
+  function bulkModeActive() {
+    const m = document.getElementById('mineBatchBar');
+    return (m && m.style.display !== 'none') ||
+           !!document.getElementById('pageBatchBar')?.classList.contains('show');
+  }
+  function onWindowScroll() {
+    const y = window.scrollY;
+    if (y <= 24) { showTabbar(); return; }
+    const dy = y - (_tabLastY || 0);
+    _tabLastY = y;
+    if (Math.abs(dy) < 1) return;                    // 亚像素抖动不累计
+    _tabAcc = dy > 0 ? Math.max(0, _tabAcc + dy) : Math.min(0, _tabAcc + dy);
+    if (_tabAcc > 6) hideTabbar();
+    else if (_tabAcc < -6) showTabbar();
+  }
+  if (typeof window.addEventListener === 'function') window.addEventListener('scroll', onWindowScroll, { passive: true });
+  else if (typeof document.addEventListener === 'function') document.addEventListener('scroll', onWindowScroll, { passive: true });
+
+  // ── 弹层滚动锁 ──
+  // 13 个 fixed 弹层用 classList.add('show') 开合（登录层用 style.display），
+  // 关闭路径很多（关闭按钮 / 点遮罩 / Esc / 异步回调），统一观察而不是逐个包。
+  (function initOverlayScrollLock() {
+    const ids = ['pageModal','projectModal','groupModal','importModal','pageMoveModal',
+      'tagModal','trashModal','changePwdModal','userProtoVersionModal','protoEditModal',
+      'protoUpdateModal','lightbox','loginOverlay'];
+    const watched = ids.map(id => document.getElementById(id)).filter(Boolean);
+    // 登录层用 style.display 控制：只有**显式**设成 flex/block 才算打开。
+    // 写成「不等於 none」时，样式表尚未赋值的空字符串会被误判成「开着」，
+    // 页面一加载就锁滚动（测试桩里表现得更明显）。
+    const isOpen = el => el.id === 'loginOverlay'
+      ? (el.style.display === 'flex' || el.style.display === 'block')
+      : el.classList.contains('show');
+    let prev = 0;
+    function sync() {
+      const n = watched.filter(isOpen).length;
+      if (n > 0 && prev === 0) lockScroll();
+      else if (n === 0 && prev > 0) unlockScroll();
+      prev = n;
+    }
+    const mo = new MutationObserver(sync);
+    watched.forEach(el => mo.observe(el, { attributes: true, attributeFilter: ['class', 'style'] }));
+    sync();
+  })();
+
+  // ── 通用动作面板（⋯）与筛选 sheet ─────────────────────────────
+  // 桌面用 select，移动端把它换成「当前值 + chevron」的按钮，点击弹出底部单选 sheet。
+  // 只改展示层：select 仍在 DOM 里，值变化由原有 change 监听处理，业务逻辑零改动。
+  function openActionSheet(title, items) {
+    const body = document.getElementById('actionSheetBody');
+    document.getElementById('actionSheetTitle').textContent = title || '操作';
+    body.innerHTML = '';
+    items.forEach(it => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'flex w-full items-center gap-3 rounded-sm px-3 py-3 text-left text-sm font-semibold transition active:bg-bg-5 '
+        + (it.danger ? 'text-red' : 'text-tx-2');
+      btn.style.minHeight = '48px';
+      const label = document.createElement('span');
+      label.className = 'min-w-0 flex-1 truncate';
+      label.textContent = it.label;
+      btn.appendChild(label);
+      if (it.hint) {
+        const hint = document.createElement('span');
+        hint.className = 'shrink-0 text-2xs font-medium text-tx-3';
+        hint.textContent = it.hint;
+        btn.appendChild(hint);
+      }
+      if (it.checked) {
+        const mark = document.createElement('span');
+        mark.className = 'shrink-0 text-brand';
+        mark.textContent = '✓';
+        btn.appendChild(mark);
+      }
+      btn.addEventListener('click', () => {
+        closeActionSheet();
+        if (it.onClick) setTimeout(it.onClick, 0);
+      });
+      body.appendChild(btn);
+    });
+    document.getElementById('actionSheet').classList.add('show');
+  }
+  function closeActionSheet() { document.getElementById('actionSheet').classList.remove('show'); }
+  document.getElementById('actionSheetClose').addEventListener('click', closeActionSheet);
+  document.getElementById('actionSheetCancel').addEventListener('click', closeActionSheet);
+  document.getElementById('actionSheet').addEventListener('click', e => {
+    if (e.target === document.getElementById('actionSheet')) closeActionSheet();
   });
-  document.getElementById('sidebarMask').addEventListener('click', () => {
-    document.getElementById('sidebar').classList.remove('open');
-    document.getElementById('sidebarMask').classList.remove('show');
-  });
+  window.openActionSheet = openActionSheet;
 
   // ── Theme switch（跟随系统 / 浅色 / 暗色，三端共用 localStorage key）──
   (function initThemeSwitch() {
@@ -1363,12 +1507,40 @@ export function renderPage(env = {}) {
     const data = await res.json().catch(() => ({}));
     const items = Array.isArray(data.items) ? data.items : [];
     document.getElementById('pubEmpty').style.display = items.length ? 'none' : 'block';
-    document.getElementById('pubGrid').innerHTML = items.map(item =>
-      \`<div class="pub-item cursor-pointer overflow-hidden rounded-md border border-bd bg-bg-3 transition hover:border-bd-2 hover:shadow-sm" onclick="openLb(\${jsStr(item.key)}, false, 'pub')">
-        <img class="block h-auto w-full aspect-square bg-bg-2 object-cover" src="\${escAttr(location.origin + '/' + item.key)}" loading="lazy" onload="this.classList.add('loaded')">
-        <div class="pub-item-info px-3 py-2 font-mono text-xs font-medium text-tx-2">@\${esc(item.owner || '—')}</div>
-      </div>\`
-    ).join('');
+    // 分批渲染（每次 24 张）：图多时首屏更快、滚动不卡（§B5）
+    _pubItems = items;
+    _pubShown = 0;
+    _pubAppend();
+  }
+
+  // 声明用 var：loadPublicGallery 在脚本更靠前处就会被调用（:1179），
+  // let/const 会落进 TDZ 直接抛「Cannot access before initialization」。
+  var _pubItems = [], _pubShown = 0, _pubObserver = null;
+  var PUB_PAGE = 24;
+  function _pubCard(item) {
+    return \`<div class="pub-item cursor-pointer overflow-hidden rounded-md border border-bd bg-bg-3 transition hover:border-bd-2 hover:shadow-sm" onclick="openLb(\${jsStr(item.key)}, false, 'pub')">
+      <img class="block h-auto w-full aspect-square bg-bg-2 object-cover" src="\${escAttr(location.origin + '/' + item.key)}" loading="lazy" onload="this.classList.add('loaded')">
+      <div class="pub-item-info px-3 py-2 font-mono text-xs font-medium text-tx-2">@\${esc(item.owner || '—')}</div>
+    </div>\`;
+  }
+  function _pubAppend() {
+    const grid = document.getElementById('pubGrid');
+    _pubShown = Math.min(_pubItems.length, _pubShown + PUB_PAGE);
+    // 整段重写而不是 append：避免依赖 insertAdjacentHTML / Element.remove，
+    // 图片已有浏览器缓存，24 张一批的重绘成本可忽略。
+    grid.innerHTML = _pubItems.slice(0, _pubShown).map(_pubCard).join('')
+      + (_pubShown < _pubItems.length ? '<div id="pubSentinel" class="h-2 w-full" style="grid-column:1/-1"></div>' : '');
+    if (_pubShown < _pubItems.length) {
+      _ensurePubObserver().observe(document.getElementById('pubSentinel'));
+    }
+  }
+  function _ensurePubObserver() {
+    if (!_pubObserver && typeof IntersectionObserver !== 'undefined') {
+      _pubObserver = new IntersectionObserver(entries => {
+        if (entries.some(e => e.isIntersecting)) _pubAppend();
+      }, { rootMargin: '600px' });
+    }
+    return _pubObserver;
   }
   document.getElementById('refreshPub').addEventListener('click', loadPublicGallery);
 
@@ -1400,12 +1572,15 @@ export function renderPage(env = {}) {
     if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
     return (b / 1048576).toFixed(1) + ' MB';
   }
+  // 触屏没有拖拽（§7.4）：文案改成「点击选择图片」
+  const DROP_HINT = window.matchMedia && window.matchMedia('(hover: none)').matches
+    ? '点击选择图片' : '点击或拖拽图片上传';
   function renderUploadQueue() {
     const q = document.getElementById('uploadQueue');
     const hint = document.getElementById('dropZoneHint');
     if (!pendingFiles.length) {
       q.classList.remove('show'); q.innerHTML = '';
-      if (hint) hint.textContent = '点击或拖拽图片上传';
+      if (hint) hint.textContent = DROP_HINT;
       document.getElementById('uploadBtn').disabled = true;
       return;
     }
@@ -1906,10 +2081,10 @@ export function renderPage(env = {}) {
             <button class="\${item.isPublic?BTN_PUBLIC:BTN_PRIVATE}" id="vis-\${item.key}" onclick="toggleVis('\${item.key}', this)">\${item.isPublic?'公开':'私密'}</button>
             <span class="text-2xs text-tx-3">\${fmtSize(item.size)}</span>
           </div>
-          <div class="mt-2 flex gap-1">
-            <button class="copy-btn inline-flex min-h-8 min-w-12 shrink-0 items-center justify-center rounded-sm border border-bd bg-bg-4 px-2 py-2 text-sm font-semibold leading-tight whitespace-nowrap text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" data-copy="\${escAttr(url)}">复制</button>
-            <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx !px-2 !py-1" onclick="openTagEditor('\${item.key}')">标签</button>
-            \${perms?.canDelete?\`<button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-red-r bg-red-g px-3 py-2 text-sm font-semibold leading-tight text-red transition hover:bg-red-r !px-2 !py-1" onclick="delMine('\${item.key}')">删除</button>\`:''}
+          <div class="mt-2 flex items-center justify-end gap-1">
+            <button class="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-bd bg-bg-4 text-tx-2 transition after:absolute after:-inset-1.5 after:content-[''] hover:border-bd-2 hover:text-tx" aria-label="更多操作" onclick="openMineActions('\${item.key}')">
+              <svg class="h-4 w-4" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.2" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.8" cy="8" r="1.3"/></svg>
+            </button>
           </div>
         </div>
       </div>\`;
@@ -1917,6 +2092,23 @@ export function renderPage(env = {}) {
     updateBatchUI();
     updateMinePager();
   }
+
+  // 卡片「⋯」：桌面上的复制 / 标签 / 删除 + 可见性，移动端收进底部 sheet
+  function openMineActions(key) {
+    const item = mineItems.find(i => i.key === key);
+    if (!item) return;
+    const url = location.origin + '/' + key;
+    const acts = [
+      { label: '复制链接', onClick: () => { cp(url); toast('已复制链接'); } },
+      { label: '复制 Markdown', onClick: () => { cp('![](' + url + ')'); toast('已复制 MD'); } },
+      { label: '复制 BBCode', onClick: () => { cp('[img]' + url + '[/img]'); toast('已复制 BBCode'); } },
+      { label: '编辑标签', onClick: () => openTagEditor(key) },
+      { label: item.isPublic ? '设为私密' : '设为公开', onClick: () => toggleVis(key) }
+    ];
+    if (perms && perms.canDelete) acts.push({ label: '移至回收站', hint: '可恢复', danger: true, onClick: () => delMine(key) });
+    openActionSheet(item.basename || item.key, acts);
+  }
+  window.openMineActions = openMineActions;
 
   // ── Batch selection ──
   function toggleSel(key) {
@@ -1947,8 +2139,39 @@ export function renderPage(env = {}) {
     document.getElementById('mineBatchBar').style.display = mineSelectMode ? 'flex' : 'none';
     document.getElementById('mineSelectToggle').textContent = mineSelectMode ? '退出选择' : '选择';
     document.getElementById('mineSelectToggle').className = mineSelectMode ? BTN_PRIMARY_TOGGLE : BTN_GHOST_TOGGLE;
+    if (mineSelectMode) hideTabbar(); else showTabbar();
     renderMineGallery();
   });
+  // 移动端长按卡片进选择模式（触屏没有 hover，长按 = 多选的通用手势）
+  (function initLongPressSelect() {
+    const grid = document.getElementById('mineGrid');
+    let timer = null, moved = false, startXY = null;
+    const cancel = () => { clearTimeout(timer); timer = null; };
+    grid.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' || mineSelectMode) return;
+      const card = e.target.closest('.gitem');
+      if (!card) return;
+      moved = false; startXY = [e.clientX, e.clientY];
+      cancel();
+      timer = setTimeout(() => {
+        if (moved) return;
+        mineSelectMode = true;
+        mineSelected.clear(); mineSelected.add(card.dataset.key);
+        document.getElementById('mineBatchBar').style.display = 'flex';
+        const t = document.getElementById('mineSelectToggle');
+        t.textContent = '退出选择'; t.className = BTN_PRIMARY_TOGGLE;
+        hideTabbar();
+        renderMineGallery();
+        if (navigator.vibrate) navigator.vibrate(12);
+      }, 460);
+    });
+    grid.addEventListener('pointermove', e => {
+      if (!timer || !startXY) return;
+      if (Math.abs(e.clientX - startXY[0]) > 8 || Math.abs(e.clientY - startXY[1]) > 8) { moved = true; cancel(); }
+    }, { passive: true });
+    ['pointerup','pointercancel','pointerleave'].forEach(t => grid.addEventListener(t, cancel));
+  })();
+
   document.getElementById('mineSelectAll').addEventListener('change', e => {
     const vis = visibleMineKeys();
     if (e.target.checked) vis.forEach(k => mineSelected.add(k));
@@ -2028,8 +2251,12 @@ export function renderPage(env = {}) {
     const { isPublic } = await res.json();
     const idx = mineItems.findIndex(i => i.key === key);
     if (idx !== -1) mineItems[idx].isPublic = isPublic;
-    btn.className = isPublic ? BTN_PUBLIC : BTN_PRIVATE;
-    btn.textContent = isPublic ? '公开' : '私密';
+    if (btn) {
+      btn.className = isPublic ? BTN_PUBLIC : BTN_PRIVATE;
+      btn.textContent = isPublic ? '公开' : '私密';
+    } else {
+      renderMineGallery();
+    }
     toast(isPublic ? '已设为公开' : '已设为私密');
     loadPublicGallery(); // refresh public gallery
   }
@@ -2330,15 +2557,20 @@ export function renderPage(env = {}) {
     const previewHref = pagePreviewUrl(p);
     return \`<div class="\${cls}" draggable="\${drag}" data-drag-type="page" data-drag-id="\${escAttr(p.slug)}" data-project-id="\${escAttr(p.projectId||'')}" data-group-id="\${escAttr(p.groupId||'')}" \${clickAttr}>
       \${check}
-      <span class="drag-handle cursor-grab px-1 text-sm text-tx-3 active:cursor-grabbing" title="拖拽排序">⠿</span>
+      <span class="drag-handle cursor-grab px-1 text-sm text-tx-3 active:cursor-grabbing max-md:hidden" title="拖拽排序">⠿</span>
       <div class="page-item-info flex-1 min-w-0">
-        <div class="page-title text-lg font-semibold text-tx">\${esc(p.title)} <span class="type-badge type-\${p.type==='markdown'?'md':'html'} inline-block rounded-xs px-2 py-1 text-2xs font-bold [&.type-md]:border [&.type-md]:border-bd-2 [&.type-md]:bg-white/[.07] [&.type-md]:text-tx [&.type-html]:border [&.type-html]:border-amber-r [&.type-html]:bg-amber-g [&.type-html]:text-amber">\${p.type}</span></div>
+        <div class="page-title truncate text-lg font-semibold text-tx max-md:text-md">\${esc(p.title)} <span class="type-badge type-\${p.type==='markdown'?'md':'html'} inline-block rounded-xs px-2 py-1 text-2xs font-bold [&.type-md]:border [&.type-md]:border-bd-2 [&.type-md]:bg-white/[.07] [&.type-md]:text-tx [&.type-html]:border [&.type-html]:border-amber-r [&.type-html]:bg-amber-g [&.type-html]:text-amber">\${p.type}</span></div>
         <div class="page-meta text-xs font-medium text-tx-3">\${status} · /p/\${esc(p.slug)}</div>
       </div>
-      <a class="inline-flex min-h-8 items-center justify-center gap-1 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx !text-xs" href="\${esc(previewHref)}" target="_blank" onclick="event.stopPropagation()">预览</a>
-      <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx !text-xs" onclick="event.stopPropagation();cpPageAddr(\${jsStr(p.slug)},this)">复制</button>
-      <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx !text-xs" onclick="event.stopPropagation();editPageBySlug(\${jsStr(p.slug)})">编辑</button>
-      <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-red-r bg-red-g px-3 py-2 text-sm font-semibold leading-tight text-red transition hover:bg-red-r !text-xs" onclick="event.stopPropagation();deletePage(\${jsStr(p.slug)})">删除</button>
+      <div class="hidden shrink-0 items-center gap-2 md:flex">
+        <a class="inline-flex min-h-8 items-center justify-center gap-1 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx !text-xs" href="\${esc(previewHref)}" target="_blank" onclick="event.stopPropagation()">预览</a>
+        <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx !text-xs" onclick="event.stopPropagation();cpPageAddr(\${jsStr(p.slug)},this)">复制</button>
+        <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx !text-xs" onclick="event.stopPropagation();editPageBySlug(\${jsStr(p.slug)})">编辑</button>
+        <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-red-r bg-red-g px-3 py-2 text-sm font-semibold leading-tight text-red transition hover:bg-red-r !text-xs" onclick="event.stopPropagation();deletePage(\${jsStr(p.slug)})">删除</button>
+      </div>
+      <button class="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-bd bg-bg-4 text-tx-2 transition after:absolute after:-inset-1.5 after:content-[''] hover:border-bd-2 hover:text-tx md:hidden" aria-label="更多操作" onclick="event.stopPropagation();openPageActions(\${jsStr(p.slug)})">
+        <svg class="h-4 w-4" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.2" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.8" cy="8" r="1.3"/></svg>
+      </button>
     </div>\`;
   }
 
@@ -2587,6 +2819,49 @@ export function renderPage(env = {}) {
     loadPages();
   });
 
+  // 行内「⋯」：预览/复制/编辑/上移/下移/移动到/删除（桌面仍是四个平铺按钮）
+  function pageMoveStep(slug, dir) {
+    const el = document.querySelector('.page-tree-item[data-drag-id="' + CSS.escape(slug) + '"]');
+    if (!el) return;
+    const ids = scopeItems(el.dataset.projectId || '', el.dataset.groupId || '').map(x => x.dataset.dragId);
+    const i = ids.indexOf(slug), j = i + dir;
+    if (i < 0) return;
+    if (j < 0 || j >= ids.length) { toast(dir < 0 ? '已经在最前面' : '已经在最后面'); return; }
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    reorderInScope(el.dataset.projectId, el.dataset.groupId, ids).then(loadPages);
+  }
+  function openPageActions(slug) {
+    const p = userPages.find(x => x.slug === slug);
+    if (!p) return;
+    openActionSheet(p.title || slug, [
+      { label: '预览', hint: '新窗口打开', onClick: () => window.open(pagePreviewUrl(p), '_blank') },
+      { label: '复制地址', onClick: () => cpPageAddr(slug) },
+      { label: '编辑', onClick: () => editPageBySlug(slug) },
+      { label: '上移', onClick: () => pageMoveStep(slug, -1) },
+      { label: '下移', onClick: () => pageMoveStep(slug, 1) },
+      {
+        label: '移动到项目 / 分组…',
+        onClick: () => {
+          pageSelected.clear(); pageSelected.add(slug);
+          document.getElementById('pageBatchMove').click();
+        }
+      },
+      { label: '删除页面', danger: true, onClick: () => deletePage(slug) }
+    ]);
+  }
+  window.openPageActions = openPageActions;
+
+  // 页头「+」：移动端把四个新建入口收进底部 sheet（§E5）
+  function openPageCreateSheet() {
+    openActionSheet('新建', [
+      { label: '新建页面', hint: 'Markdown / HTML', onClick: () => document.getElementById('newPageBtn').click() },
+      { label: '导入文件', hint: 'MD / HTML', onClick: () => document.getElementById('importPageBtn').click() },
+      { label: '新建项目', onClick: () => document.getElementById('newProjectBtn').click() },
+      { label: '新建分组', onClick: () => document.getElementById('newGroupBtn').click() }
+    ]);
+  }
+  window.openPageCreateSheet = openPageCreateSheet;
+
   async function deletePage(slug) {
     if (!confirm('确认删除页面 /p/' + slug + '？')) return;
     await fetch('/api/pages/' + encodeURIComponent(slug), { method:'DELETE', headers:{ Authorization:'Bearer '+token } });
@@ -2821,6 +3096,7 @@ export function renderPage(env = {}) {
     pageSelectMode = !pageSelectMode;
     if (!pageSelectMode) pageSelected.clear();
     renderPageTree();
+    if (pageSelectMode) hideTabbar(); else showTabbar();
   });
   document.getElementById('pageSelectAll')?.addEventListener('change', e => {
     const vis = [...document.querySelectorAll('.page-tree-item')].map(el => el.dataset.dragId);
@@ -3062,6 +3338,9 @@ export function renderPage(env = {}) {
     // Show/hide nav arrows
     document.getElementById('lbPrev').style.visibility = lbIdx > 0 ? 'visible' : 'hidden';
     document.getElementById('lbNext').style.visibility = lbIdx < lbList.length - 1 ? 'visible' : 'hidden';
+    const ctr = document.getElementById('lbCounter');
+    ctr.textContent = (lbIdx + 1) + ' / ' + lbList.length;
+    ctr.style.display = lbList.length > 1 ? 'block' : 'none';
   }
   function lbNavigate(dir) {
     const newIdx = lbIdx + dir;
@@ -3107,9 +3386,9 @@ export function renderPage(env = {}) {
       dragging = false;
       card.style.transition = 'transform .2s var(--ease-aperture), opacity .2s var(--ease-aperture)';
       const absX = Math.abs(dx), absY = Math.abs(dy);
-      if (absY > absX && dy > 90) {
+      if (absY > absX && dy > 100) {
         document.getElementById('lightbox').classList.remove('show');
-      } else if (absX > absY && absX > 50) {
+      } else if (absX > absY && absX > 40) {
         lbNavigate(dx < 0 ? 1 : -1);
       }
       card.style.transform = ''; card.style.opacity = '';
@@ -3336,11 +3615,45 @@ export function renderPage(env = {}) {
     return new Date(ts).toLocaleDateString('zh-CN') + ' 到期';
   }
 
+  // 原型徽章（表格与卡片共用，避免两处漂移）
+  function protoLockBadge(p) {
+    return p.hasPassword
+      ? \`<span class="inline-flex items-center gap-1 rounded-xs border border-amber-r bg-amber-g px-2 py-px text-2xs font-semibold text-amber"><svg class="h-3 w-3 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5 7V4.5a3 3 0 0 1 6 0V7"/></svg>密码</span>\`
+      : '';
+  }
+  function protoPrivBadge(p) {
+    return p.isPrivate ? \`<span class="rounded-xs border border-red-r bg-red-g px-2 py-px text-2xs font-semibold text-red">私有</span>\` : '';
+  }
+  function protoVerBadge(p, idx) {
+    const n = (p.versions ?? []).length;
+    return \`<span class="inline-flex items-center gap-1 rounded-xs border border-bd-2 bg-white/[.06] px-2 py-px font-mono text-2xs font-bold text-tx cursor-pointer underline" onclick="upvmOpen(\${idx})">v\${p.version||1}\${n>1?' ('+n+')':''} <svg class="h-3 w-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="12" x2="12" y2="4"/><polyline points="5,4 12,4 12,11"/></svg></span>\`;
+  }
+  function protoPreviewUrl(p) {
+    return location.origin + '/proto/' + p.protoId + '/' + (p.accessPassword ? '?pwd=' + encodeURIComponent(p.accessPassword) : '');
+  }
+  // 行内「⋯」：表格里的 6 个动作与它一一对应（§6.3）
+  function openProtoActions(idx) {
+    const p = userProtos[idx];
+    if (!p) return;
+    openActionSheet(p.title || p.protoId, [
+      { label: '预览', hint: '新窗口打开', onClick: () => window.open(protoPreviewUrl(p), '_blank') },
+      { label: '复制访问信息', onClick: () => cpProto(p._copyText) },
+      { label: '版本历史', onClick: () => upvmOpen(idx) },
+      { label: '编辑标签', onClick: () => openProtoTagEditor(p.protoId) },
+      { label: '编辑信息', onClick: () => openProtoEdit(p.protoId) },
+      { label: '更新文件', onClick: () => openProtoUpdate(p.protoId) },
+      { label: '删除原型', danger: true, onClick: () => deleteProto(p.protoId) }
+    ]);
+  }
+  window.openProtoActions = openProtoActions;
+
   function renderProtos() {
     const tbody = document.getElementById('protoTableBody');
     const empty = document.getElementById('protoEmpty');
     if (!userProtos.length) {
       tbody.innerHTML = '<tr><td class="text-center text-tx-3 p-8" colspan="10">暂无原型</td></tr>';
+      const cc = document.getElementById('protoCards');
+      if (cc) cc.innerHTML = '';
       empty.style.display = 'none';
       return;
     }
@@ -3348,11 +3661,10 @@ export function renderPage(env = {}) {
     tbody.innerHTML = userProtos.map((p, idx) => {
       const url        = location.origin + '/proto/' + p.protoId + '/';
       const previewUrl = url + (p.accessPassword ? '?pwd=' + encodeURIComponent(p.accessPassword) : '');
-      const lock       = p.hasPassword ? \`<span class="inline-flex items-center gap-1 rounded-xs border border-amber-r bg-amber-g px-2 py-px text-2xs font-semibold text-amber"><svg class="h-3 w-3 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5 7V4.5a3 3 0 0 1 6 0V7"/></svg>密码</span>\` : '';
-      const priv       = p.isPrivate   ? \`<span class="rounded-xs border border-red-r bg-red-g px-2 py-px text-2xs font-semibold text-red">私有</span>\` : '';
+      const lock       = protoLockBadge(p);
+      const priv       = protoPrivBadge(p);
       const pwdInfo    = p.hasPassword ? \`<div class="text-2xs text-tx-3 mt-1">有效期：\${formatExpiry(p.passwordExpiry)}</div>\` : '<span class="text-sm text-tx-2">无</span>';
-      const verCount   = (p.versions ?? []).length;
-      const verBadge   = \`<span class="inline-flex items-center gap-1 rounded-xs border border-bd-2 bg-white/[.06] px-2 py-px font-mono text-2xs font-bold text-tx cursor-pointer underline" onclick="upvmOpen(\${idx})">v\${p.version||1}\${verCount>1?' ('+verCount+')':''} <svg class="h-3 w-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="12" x2="12" y2="4"/><polyline points="5,4 12,4 12,11"/></svg></span>\`;
+      const verBadge   = protoVerBadge(p, idx);
       const visits = p.visitCount ?? 0;
       return \`<tr>
         <td class="text-sm text-tx-2 !text-xs text-center">\${idx+1}</td>
@@ -3379,6 +3691,28 @@ export function renderPage(env = {}) {
         </td>
       </tr>\`;
     }).join('');
+    // 移动端卡片（<768 表格整体隐藏）
+    const cards = document.getElementById('protoCards');
+    if (cards) {
+      cards.innerHTML = userProtos.map((p, idx) => \`<div class="rounded-md border border-bd bg-bg-3 p-3">
+        <div class="flex items-start gap-2">
+          <div class="min-w-0 flex-1">
+            <div class="truncate text-md font-semibold text-tx">\${esc(p.title || p.protoId)}</div>
+            <div class="mt-1 flex flex-wrap items-center gap-1">\${protoLockBadge(p)}\${protoPrivBadge(p)}\${protoVerBadge(p, idx)}\${(p.tags||[]).map(t=>\`<span class="whitespace-nowrap rounded-xs border border-bd bg-white/5 px-2 py-1 text-2xs font-semibold text-tx-2">\${esc(t)}</span>\`).join('')}</div>
+          </div>
+          <button class="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-bd bg-bg-4 text-tx-2 transition after:absolute after:-inset-1.5 after:content-['']" aria-label="更多操作" onclick="openProtoActions(\${idx})">
+            <svg class="h-4 w-4" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.2" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.8" cy="8" r="1.3"/></svg>
+          </button>
+        </div>
+        <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs font-medium text-tx-3">
+          <span>\${p.fileCount ?? '—'} 个文件</span>
+          <span>\${fmtSize(p.totalSize || 0)}</span>
+          <span>访问 \${(p.visitCount ?? 0).toLocaleString()}</span>
+          <span>更新 \${timeAgo(p.updatedAt || p.createdAt)}</span>
+        </div>
+        <a href="\${protoPreviewUrl(p)}" target="_blank" class="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-sm bg-accent px-3 text-md font-bold text-tx-inv">预览原型</a>
+      </div>\`).join('');
+    }
     // attach copy text to cache
     userProtos.forEach(p => {
       const url = location.origin + '/proto/' + p.protoId + '/';

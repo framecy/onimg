@@ -342,6 +342,76 @@ select {
 
   /* 触摸设备不要蓝色高亮块 */
   button, a { -webkit-tap-highlight-color: transparent; }
+  /* 触控热区：所有按钮至少 44 高。定位型小按钮（密码眼睛、Lightbox 关闭/左右切换）
+     在父级绝对定位里自带热区，排除，否则会把输入框撑破 */
+  button:not([class*="absolute"]):not(.tab):not(.theme-opt) { min-height: 44px; }
   /* 横滑到头不触发浏览器返回手势 */
   [class*="overflow-x-auto"], [class*="overflow-auto"] { overscroll-behavior-x: contain; }
+
+  /* 复选框所在的行：整行可点高度 44（复选框本体只有 13–20px，§5.2） */
+  label:has(> input[type="checkbox"]) { min-height: 44px; }
+
+  /* 弹层底部操作区：按钮等宽、贴住安全区（§6.1） */
+  .sheet-foot {
+    display: flex;
+    gap: 8px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom)) !important;
+  }
+  .sheet-foot > * { flex: 1 1 0; min-height: 44px; }
+
+  /* 批量操作条：浮在胶囊之上（§6.4）。display 仍由 JS 控制，这里只改几何 */
+  .mobile-bulkbar {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(84px + env(safe-area-inset-bottom));
+    z-index: 29;
+    margin: 0;
+    max-height: 56px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-radius: 28px;
+    background: color-mix(in srgb, var(--bg-3) 92%, transparent);
+    -webkit-backdrop-filter: blur(20px) saturate(1.7);
+    backdrop-filter: blur(20px) saturate(1.7);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .22);
+    scrollbar-width: none;
+  }
+  .mobile-bulkbar::-webkit-scrollbar { display: none; }
+  .mobile-bulkbar > * { flex-shrink: 0; }
 }
+
+/* ─────────────────────────────────────────────────────────────
+   悬浮胶囊底栏（前台 / 后台共用，仅 < 768 可见）
+   规格：docs/mobile-design.md §4.2 / §6.4
+   未分层：几何、毛玻璃与收起态用工具类表达会打架（inset/bottom/圆角），
+   这里集中一处，避免前后台两份实现漂移。
+   ───────────────────────────────────────────────────────────── */
+.mob-tabbar {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  z-index: 30;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  height: 60px;
+  display: flex;
+  align-items: stretch;
+  box-sizing: border-box;
+  border: 1px solid var(--bd);
+  border-radius: 30px; /* 胶囊：取高度一半（60 / 2），不要用 9999 免得内边距不均 */
+  background: color-mix(in srgb, var(--bg-3) 84%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.7);
+  backdrop-filter: blur(20px) saturate(1.7);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .18);
+  transition: transform .26s var(--ease), opacity .26s var(--ease);
+}
+:root[data-theme="dark"] .mob-tabbar { box-shadow: 0 10px 30px rgba(0, 0, 0, .30); }
+/* 上滑收起：位移 26px 让胶囊整体出屏，且不触发点击 */
+.mob-tabbar.hide {
+  transform: translateY(calc(100% + 26px));
+  opacity: 0;
+  pointer-events: none;
+}
+@media (min-width: 768px) { .mob-tabbar { display: none; } }
+
