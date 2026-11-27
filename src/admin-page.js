@@ -457,7 +457,7 @@ export function renderAdminPage() {
 
         <!-- ── 访问统计 Tabs ── -->
         <div class="dash-tabs-panel mt-6 overflow-hidden rounded-md border border-bd bg-bg-3">
-          <div class="dash-tabs-hd flex items-stretch border-b border-bd-2 bg-bg-2 px-3">
+          <div class="dash-tabs-hd flex items-stretch overflow-x-auto border-b border-bd-2 bg-bg-2 px-3 max-md:gap-2">
             <div class="dash-tabs-nav flex items-stretch">
               <button class="dash-tab active relative flex items-center gap-2 whitespace-nowrap border-b-2 border-transparent bg-transparent px-4 py-3 -mb-px font-sans text-sm font-semibold text-tx-2 cursor-pointer transition hover:bg-white/[.035] hover:text-tx [&.active]:border-b-tx [&.active]:text-tx [&.active]:font-bold [&.active_.dash-tab-count]:bg-white/[.12] [&.active_.dash-tab-count]:text-tx [&.active_.dash-tab-count]:border-bd-2" data-dash-tab="images">
                 <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8" cy="10" r="2"/><path d="M2 17l6-6 4 4 3-3 7 7"/></svg>图片 <span class="dash-tab-count rounded-xs border border-bd bg-bg-5 px-2 py-1 font-mono text-2xs font-bold leading-[1.5] text-tx-2 transition" id="dashImgCount">—</span>
