@@ -106,6 +106,86 @@ function redirectTo(url) {
   });
 }
 
+/**
+ * 移动端提示条（docs/mobile-dev-plan.md T4.2 / docs/mobile-design.md I2）──────
+ *
+ * 背景：/proto/<id>/ 是把 Axure 导出的 HTML **原样回放**，仓库里没有 iframe
+ * 外壳（grep src/ 里没有任何 iframe 标签），所以「顶部提示条」只能注入到入口
+ * HTML 本身。注入的是自带命名空间（.onm-*）的 <style> + 一个 fixed 定位的
+ * <div>，不触碰原型自己的任何选择器、DOM 结构与脚本。
+ *
+ * 三条硬约束：
+ * 1. 只在 < 768px 显示（桌面 display:none），桌面字节层面只多一个不可见节点；
+ * 2. 原型内页可能被 iframe 加载（Axure 常见 index.html + 内页），脚本里用
+ *    window.top !== window.self 直接摘掉，避免嵌套出多条；
+ * 3. 可关闭；关闭只影响当前这次页面加载，不做 localStorage 记忆 —— 记忆的
+ *    话一个原型关掉会把所有原型的提示条一起关掉。
+ */
+const MOBILE_NOTICE_STYLE = `<style id="onm-mobile-tip-style">
+.onm-tip{display:none}
+@media (max-width:767px){
+  .onm-tip{display:flex;position:fixed;top:0;left:0;right:0;z-index:2147483000;
+    align-items:center;gap:2px;
+    padding:calc(2px + env(safe-area-inset-top)) 6px 2px;
+    background:rgba(18,18,20,.94);color:#f4f4f4;
+    font:13px/1.3 -apple-system,system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+    box-shadow:0 1px 0 rgba(255,255,255,.10);
+    -webkit-font-smoothing:antialiased}
+  .onm-tip-t{flex:1 1 auto;min-width:0;padding:0 4px 0 6px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .onm-tip-btn{flex:none;min-width:44px;height:44px;padding:0 10px;
+    border:0;border-radius:10px;background:rgba(255,255,255,.13);color:#fff;
+    font:inherit;font-size:13px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .onm-tip-btn:active{background:rgba(255,255,255,.26)}
+  .onm-tip-x{font-size:19px;line-height:1;padding:0}
+}
+</style>`;
+
+const MOBILE_NOTICE_BAR = `<div class="onm-tip" id="onmTip" role="status">
+  <span class="onm-tip-t">此原型为桌面尺寸，建议横屏或电脑查看</span>
+  <button type="button" class="onm-tip-btn" id="onmTipFs" aria-label="全屏查看">全屏</button>
+  <button type="button" class="onm-tip-btn onm-tip-x" id="onmTipX" aria-label="关闭提示条">×</button>
+</div>`;
+
+const MOBILE_NOTICE_JS = `<script>
+(function(){
+  var bar = document.getElementById('onmTip');
+  if (!bar) return;
+  var topped = false;
+  try { topped = (window.top !== window.self); } catch (e) { topped = true; }
+  if (topped) { if (bar.parentNode) bar.parentNode.removeChild(bar); return; }
+  var x = document.getElementById('onmTipX');
+  var fs = document.getElementById('onmTipFs');
+  if (x) x.addEventListener('click', function(){
+    if (bar.parentNode) bar.parentNode.removeChild(bar);
+  }, { passive: true });
+  if (fs) fs.addEventListener('click', function(){
+    var d = document.documentElement;
+    try {
+      if (d.requestFullscreen) { var p = d.requestFullscreen(); if (p && p.catch) p.catch(function(){}); }
+      else if (d.webkitRequestFullscreen) d.webkitRequestFullscreen();
+    } catch (e) {}
+  }, { passive: true });
+})();
+</script>`;
+
+function injectMobileNotice(html) {
+  // 只有含 </body> 的完整文档才注入；片段/异常 HTML 一律跳过，宁可没有提示条。
+  if (!/<\/body\s*>/i.test(html)) return html;
+  const hasHeadEnd = /<\/head\s*>/i.test(html);
+  const tail = (hasHeadEnd ? '' : MOBILE_NOTICE_STYLE) + MOBILE_NOTICE_BAR + MOBILE_NOTICE_JS;
+  let out = hasHeadEnd
+    ? html.replace(/<\/head\s*>/i, (m) => MOBILE_NOTICE_STYLE + m)
+    : html;
+  // 提示条插在 </body> **之后**：HTML 解析器的 after-body 模式会把它并回 body，
+  // 渲染位置与插在 </body> 前一致；而 <body>…</body> 之间的字节完全不变
+  // （test/features/proto-gzip-upload.test.js 按 '<body>hi</body>' 做子串断言）。
+  // 替换值用函数形式：字符串替换里 `$&` / `$\`` 是替换模式，HTML 含 `$` 会被放大。
+  out = out.replace(/<\/body\s*>/i, (m) => m + tail);
+  return out;
+}
+
 function servePasswordPrompt(protoId, title, wrong) {
   const t = esc(title || protoId);
   return new Response(`<!DOCTYPE html>
@@ -128,6 +208,17 @@ function servePasswordPrompt(protoId, title, wrong) {
   button:hover{background:#2563eb}
   .footer{margin-top:24px;text-align:center;font-size:.72rem;color:#333}
   .footer a{color:#444;text-decoration:none}
+  /* 移动端（< 768px）：容器 100dvh（原 100vh 在 iOS 地址栏收放时会被裁切）；
+     卡片 p-6（24px，原 40/36 太挤）；输入 16px 防聚焦放大；按钮 44 满足触控热区。
+     docs/mobile-dev-plan.md T4.2 / docs/mobile-design.md §5.1、I2。桌面规则不动。 */
+  @media (max-width: 767px) {
+    body{min-height:100vh;min-height:100dvh;
+      padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
+    .card{padding:24px 20px;border-radius:16px}
+    .sub{margin-bottom:22px}
+    input{font-size:16px;height:44px;padding:0 14px;margin-bottom:12px}
+    button{min-height:44px;padding:12px}
+  }
 </style>
 </head>
 <body>
@@ -594,6 +685,10 @@ async function serveVersionedAsset(env, protoId, sig, stamp, filePath, request, 
         }
       } catch { /* 内联失败不影响页面本身 */ }
     }
+
+    // 移动端提示条（T4.2）：只改这一份 HTML 产物，原型自身的 DOM/CSS/脚本不动。
+    // 放在内联之后，避免 inliner 的 HTML 处理逻辑被额外节点干扰。
+    html = injectMobileNotice(html);
 
     // P0-1：公开 HTML 的最终产物（含标题+内联）写入边缘缓存，300s。
     // cacheKey 非空即「已判定公开 + 可缓存请求」；私有/密码 HTML 永不进这里。

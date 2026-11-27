@@ -32,7 +32,8 @@
 | 用户前台 | `/` | `src/page.js` | 侧栏 + 移动端顶栏/底栏 + 5 个面板 + 13 个 Modal + Lightbox + Toast |
 | 管理后台 | `/admin` | `src/admin-page.js` | 侧栏 + 9 个 section + 12 个 Modal + Lightbox + Toast |
 | 设备授权 | `/auth/device` | `src/index.js::serveDeviceAuthPage` | 单卡片登录页 |
-| 公开页面/原型 | `/p/*`、`/proto/*` | `src/pages/*`、`src/proto/*` | 独立内容页，不套后台壳 |
+| 公开页面/原型 | `/p/*`、`/proto/*` | `src/pages/*`、`src/proto/*` | 独立内容页，不套后台壳；`<768` 有顶栏 + 目录抽屉 + 图片 Lightbox |
+| 双端预览 | 直接打开 | `preview.html` | 单文件零依赖，**验证手段不是规格**；数值以本文与 `docs/mobile-design.md` 为准 |
 
 架构不变：Worker 返回内联 HTML，`aperture.generated.js` 由 `build:css` 生成并内联注入。
 
@@ -59,19 +60,26 @@
 |---|---|---|
 | `xs` | 480px | 手机竖屏微调（三列图库等） |
 | `sm` | 600px | 手机/大屏手机分界 |
-| `md` | 768px | 侧栏出现、移动顶栏/底栏消失 |
+| `md` | 768px | 侧栏出现、移动顶栏/胶囊底栏消失（**移动/桌面的分界线**） |
 | `lg` | 1024px | 桌面宽间距 |
 
 > 现状还有 480/600 两套 `@media` 写在 `page.js` 内联样式里（`page.js:35/130/134`）。v4 统一用 Tailwind 断点，不再新增手写 media query。
+>
+> **移动端（< 768px）的条目由 `docs/mobile-design.md` 统一裁决**：本文只保留与桌面共用的契约
+> （外壳、断点、字号档位、层级）；两者冲突时以移动端专项文档为准，并且必须把通用部分回写到本文。
 
 ### 3.2 应用外壳
 
 | 元素 | 规格 | 说明 |
 |---|---|---|
 | 侧栏 | `w-60` = **240px**，固定 | 前后台同宽；`<md` 收起为抽屉 |
-| 移动顶栏 | **48px**（`h-12`） | 现为 50px，改 48 |
-| 移动底栏 | **64px**（`h-16`）+ safe-area | 现为内容高度不一，统一 64 |
+| 移动顶栏 | **48px**（`h-12`）+ `env(safe-area-inset-top)` | 品牌 15/600；右侧账号按钮视觉 32、热区 44 |
+| 移动底栏 | **悬浮胶囊：高 60**、左右各 12、距底 12 + `env(safe-area-inset-bottom)`、圆角 = 高 ÷ 2 = **30** | 5 个 Tab；选中为蓝色（`--blue`）+ `aria-current="page"`，无圆点；上滑收起（详见移动端文档 §4.2） |
+| 底栏滚动行为 | 累计滚动 > 6px 收起、< -6px 展开；`scrollTop ≤ 24` 常显；收缩位移 `calc(100% + 26px)` | 位移小于 6px 视为抖动不计数；过渡 260ms |
+| 账号抽屉（`<768`） | 底部 Sheet：宽 100%、`max-h-[85dvh]`、上圆角、顶部拖拽条、`padding-bottom` 含安全区 | 遮罩 `bg-overlay` + 打开时锁滚动；Esc / 点遮罩关闭 |
+| 批量操作条 | 浮在胶囊之上（`bottom: 84px + safe-area`），高 ≤ 56、横向可滑、圆角 28 | 显示时底栏保持收起；`display` 由脚本控制，CSS 只管几何 |
 | 内容偏移 | `md:ml-60` | 与侧栏同源 |
+| 移动内容底部留白 | `pb-[calc(96px + env(safe-area-inset-bottom))]` | 胶囊 60 + 上下各 12 + 安全区 |
 | 页脚 | 与内容同宽、同 gutter | 现前台页脚是全宽 + `px-[30px]`，需收进内容栅格 |
 | 侧栏分区线 | `border-bd` 1px | 一致 |
 | 侧栏头像/Logo | 32×32（`h-8 w-8`） | 现为 30/26/36/44 混用 |
@@ -157,6 +165,8 @@
 | 单元格 | `px-3 py-2`，正文 `text-sm` |
 | 行高 | 默认 36；紧凑日志 32 |
 | 图片 Lightbox 图区 | `bg-bg-2` + `max-h-[55vh]` |
+| 移动（`<768`）表格 | **卡片化**：一行 = 一张卡（内边距 12、圆角 8、间距 8）；横滑只作兜底 | 卡片不要沿用 `table-fixed` 的列宽思路，写死列宽会把弹性列挤成 0 |
+| 表格外壳（移动） | 一律 `overflow-x-auto`，**禁止 `overflow-hidden`** | 裁切容器会让移动端横滑失效 |
 
 > 现状：前台表格外壳 `rounded-[10px]` 且**没有** `overflow-x-auto`（`page.js:413`）；后台表格外壳有滚动但内边距有 13/10、10/7 两套（`admin-page.js:460` vs `607`）。
 
@@ -165,13 +175,19 @@
 | 层 | 值 |
 |---|---|
 | 侧栏 | 20 |
-| 移动顶栏/底栏 | 20 |
+| 移动顶栏 | 20 |
+| 抽屉遮罩 / 抽屉 | 24 / 25 |
+| 批量操作条 | 29 |
+| 移动胶囊底栏 | 30 |
 | 下拉/上下文菜单 | 40 |
 | Modal | 50 |
 | Lightbox | 60 |
 | Toast | 70 |
 
 > 现状：前台 Modal 用 `z-[60]`、后台用 `z-50`；Lightbox `z-[100]`；Toast `z-[300]`。统一到上表。
+>
+> 移动端两个变量：`--z-lightbox: 60`、`--z-toast: 70`；弹层仍是 50，所以「弹层打开时底栏（30）
+> 会被遮罩压住」是预期行为，不需要额外隐藏底栏。
 
 ---
 
@@ -510,6 +526,10 @@ rounded-[10px]               → rounded-md
 
 - select 的 chevron 只保留 `aperture.css` 的全局规则，**不再写内联 style**。
 - 复选框 16×16（`h-4 w-4`），不用 15/18。
+- **移动（<768）字号一律 16px**：低于 16px 时 iOS Safari 聚焦会自动放大整页。这条写在
+  `aperture.css` 的移动基础层（裸 CSS，优先级高于 `text-sm` 这类工具类），行高 20、字距
+  `-.011em`、内边距 `10 12`、`min-height: 44px` 作为视觉补偿。
+- 复选框所在的 `<label>` 整行 `min-height: 44px`（复选框本体只有 13–20px，点不中）。
 
 ### 7.3 卡片 / 图库项
 
@@ -581,7 +601,8 @@ rounded-[10px]               → rounded-md
 ### 7.7 Toast
 
 ```html
-<div class="fixed bottom-20 md:bottom-6 left-1/2 z-70 -translate-x-1/2 translate-y-20
+<div class="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-6
+            left-1/2 z-70 -translate-x-1/2 translate-y-20
             w-max max-w-[calc(100vw-32px)] whitespace-normal break-words text-center
             rounded-sm border border-bd-2 bg-bg-3
             px-4 py-2 font-sans text-sm font-medium text-tx shadow-sm
@@ -591,7 +612,8 @@ rounded-[10px]               → rounded-md
 ```
 
 - **宽度自适应**：`w-max` 跟随内容，`max-w-[calc(100vw-32px)]` 封顶；长文案自动换行，不横向溢出。
-- **避开移动底栏**：`bottom-20`（80px），桌面 `md:bottom-6`。
+- **避开移动胶囊底栏**：`bottom-[calc(5.25rem+env(safe-area-inset-bottom))]`
+  （84 + 安全区，胶囊顶边 72 之上留 12），桌面 `md:bottom-6`。
 - **状态只改边框/文字色**：不要用半透明 `*-g` 背景，否则背后内容会透出来；Toast 底色始终 `bg-bg-3`。
 
 ### 7.8 空状态
@@ -626,17 +648,20 @@ node --check src/page.js
 node --check src/admin-page.js
 npx vitest run test/features/render-smoke.test.js
 
-# 2) 全量测试
+# 2) 移动端契约（底栏 / Toast / 输入 / 表格 / 弹层 / 公开页，静态回归锁）
+npx vitest run test/features/mobile-contract.test.js
+
+# 3) 全量测试
 npx vitest run
 
-# 3) 网格守卫：应输出 0（4 的倍数均合法；1px 描边除外）
+# 4) 网格守卫：应输出 0（4 的倍数均合法；1px 描边除外）
 grep -oE '(gap|p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr)-\[[0-9.]+px\]' src/page.js src/admin-page.js \
   | grep -vE '\[(1|4|8|12|16|20|24|28|32|36|40|44|48|52|56|60|64|68|72)px\]' | sort | uniq -c
 
-# 4) 圆角守卫
+# 5) 圆角守卫
 grep -oE 'rounded-\[[0-9.]+px\]' src/page.js src/admin-page.js | sort | uniq -c
 
-# 5) 字号守卫
+# 6) 字号守卫
 grep -oE 'text-\[[0-9.]+rem\]' src/page.js src/admin-page.js | sort | uniq -c
 ```
 
@@ -905,3 +930,71 @@ grep -oE 'text-\[[0-9.]+(rem|px)\]' src/page.js src/admin-page.js | wc -l # 0
 | `front-login-dark.png` | 前台登录卡 | 380 宽 / 深色 |
 
 快照使用本地测试数据（admin、一张测试图、一个测试页面），不包含真实用户内容；它们是 2026-10-21 的验收快照，后续 UI 改动后应重新生成。
+
+---
+
+## 13. 移动端（< 768px）最终形态（2026-11-27）
+
+移动端规格的唯一权威是 `docs/mobile-design.md`，这里只登记**与桌面共用的契约发生了哪些变化**，
+避免两处说法打架。三处（本文 / 移动端文档 / `preview.html`）必须一致，不一致 = 没做完。
+
+### 13.1 外壳
+
+| 项 | v4 | 现在 |
+|---|---|---|
+| 底栏形态 | 贴边通栏，`min-height 64` | **悬浮胶囊**：高 60、左右各 12、距底 12 + 安全区、圆角 30 |
+| 底栏选中态 | 只有颜色变化 | 蓝色图标+文字 + `aria-current="page"`，无圆点 |
+| 底栏滚动 | 常显 | 累计滚动 > 6px 收起、< -6px 展开；`scrollTop ≤ 24` 常显 |
+| 账号入口 | 侧栏抽屉（左侧滑出，宽 240） | **底部 Sheet**：宽 100%、`max-h-85dvh`、上圆角 24、拖拽条、Esc/点遮罩关闭 |
+| 内容底部留白 | `pb-16`（64） | `calc(96px + 安全区)` |
+| 遮罩层级 | 9 | 24（抽屉 25），底栏 30、批量条 29 |
+
+### 13.2 控件
+
+| 项 | v4 | 现在 |
+|---|---|---|
+| 输入/选择器字号 | 13–14px（iOS 聚焦会放大整页） | **16px**，行高 20、字距 `-.011em`、内边距 `10 12`、高 44 |
+| 复选框行 | 只有 16×16 本体 | 整行 `<label>` 44 高 |
+| 按钮热区 | 视觉高度即热区（32–36） | 可点区域 ≥ 44；视觉 32 的图标按钮用 `::after` 补热区 |
+| 按钮内图标 | 会随按钮放大 | **固定 20×20** |
+| 字号下限 | 文档写 11 | 仍然 11（不出现 10/9） |
+
+### 13.3 弹层
+
+| 形态 | 用途 | 规格 |
+|---|---|---|
+| Sheet | 动作菜单、短表单 | `items-end` + `rounded-t-[24px]` + `max-h-[92dvh]`，底部操作条 `.sheet-foot` 等宽贴安全区 |
+| Full | 页面编辑器 | 占满 `100dvh`，顶栏 48、底部主操作固定 |
+| Sheet-Wide | 看内容（回收站、版本历史、预览） | 上圆角 + `h-[92dvh]`，内容区可横滑 |
+
+- 桌面仍是居中弹层（`md:items-center`），移动端才有底部上滑形态。
+- 打开任一弹层时锁背景滚动，用引用计数（`lockScroll` / `unlockScroll`），嵌套弹层不会提前解锁。
+
+### 13.4 列表与动作
+
+| 位置 | 桌面 | 移动 |
+|---|---|---|
+| 图库卡片 | 复制 / 标签 / 删除 三按钮 | 右下单个 `⋯` → 底部动作面板（含「移至回收站」危险项） |
+| 页面树行 | 预览 / 复制 / 编辑 / 删除 + 拖拽把手 | 「编辑」+ `⋯`（预览、复制、上移、下移、移动到、删除）；把手隐藏 |
+| 原型列表 | 10 列表格 | 卡片（标题 + 徽章 + 文件数/大小/访问/更新时间 + 预览主操作 + `⋯`） |
+| 新建入口 | 页头四个按钮 | 页头单个 `+` → 底部动作面板 |
+| 批量操作 | 行内工具条 | 浮动批量条（在胶囊之上） + 长按进选择 |
+
+### 13.5 Lightbox
+
+- 关闭：下滑 > 100px / 点遮罩 / 返回键；切换：横滑 > 40px；顶部 `i / N` 计数。
+- 底部工具栏两列按钮 + 安全区留白；缩放不实现，保留 `touch-action: pinch-zoom`。
+
+### 13.6 公开页
+
+| 页面 | 移动端形态 |
+|---|---|
+| `/p/<slug>` | 顶栏 48（返回 / 标题 / 目录）+ 目录右侧抽屉 + 正文 17/1.75 + 表格外层横滑 + 图片 Lightbox |
+| `/proto/<id>/` | 顶部提示条「此原型为桌面尺寸，建议横屏或电脑查看」（全屏 / 关闭；iframe 内自动摘除） |
+| `/auth/device` | 卡片 `px-5 py-6`、输入 16px/44、按钮 44、`100dvh` |
+
+### 13.7 回归锁
+
+- `test/features/mobile-contract.test.js`：静态断言以上数值（底栏几何、Toast 位置、输入 16px、
+  表格外壳不裁切、弹层圆角、公开页媒体层……）。改数值时它会先红，改完记得同步三份文档。
+- 每次改 `src/page.js` / `src/admin-page.js` 仍必须跑 `node --check` + `render-smoke`。

@@ -855,13 +855,31 @@ function serveDeviceAuthPage(url) {
 ${apertureCss}
 @keyframes loginSpin{to{transform:rotate(360deg)}}
 @keyframes loginShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+/* 移动端（< 768px）设备授权页 —— docs/mobile-dev-plan.md T4.3 / docs/mobile-design.md I3
+   为什么写在这里而不是只用 Tailwind：aperture.css 的移动基础层是元素选择器
+   （input{font-size:16px}，权重 0,0,1），会被 Tailwind 的 text-sm（0,1,0）压掉，
+   实测移动端输入框仍是 13px、iOS 聚焦会放大整页。用 #id 提高权重才覆盖得住。 */
+@media (max-width: 767px){
+  body{
+    min-height:100vh;min-height:100dvh;
+    padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  }
+  #u,#p{height:44px;font-size:16px;line-height:1.25rem;letter-spacing:-.011em}
+  #btn{height:44px;min-height:44px}
+  /* 视觉 16×16 的眼睛图标用 44×44 容器补热区（按钮在卡片内，overflow-hidden 不影响页面宽度） */
+  #pToggle{position:absolute;right:0;top:0;bottom:0;width:44px;height:auto;transform:none;justify-content:center}
+  #pToggle svg{width:16px;height:16px;flex:none}
+  /* 代码/等宽块兜底横滑（本页目前无 <pre>，留作后续加展示块时不溢出） */
+  pre,code{max-width:100%;overflow-x:auto}
+  .login-card{max-width:100%}
+}
 </style>
 </head>
 <body class="flex min-h-screen items-center justify-center bg-bg p-6 font-sans text-tx antialiased">
-<div class="login-card relative w-full max-w-[380px] overflow-hidden rounded-lg border border-bd bg-bg-3 p-6 shadow md:p-10 [&.shake]:animate-[loginShake_.35s_ease]">
+<div class="login-card relative w-full max-w-[380px] overflow-hidden rounded-lg border border-bd bg-bg-3 px-5 py-6 shadow md:p-10 [&.shake]:animate-[loginShake_.35s_ease]">
   <div class="mb-8 flex items-center gap-2">
     <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-accent text-xs font-extrabold text-tx-inv">OI</span>
-    <div>
+    <div class="min-w-0">
       <div class="text-xl font-extrabold leading-[1.15] tracking-[-.01em] text-tx">设备授权</div>
       <div class="mt-px text-xs text-tx-3">登录后令牌将自动返回给调用方（仅限本机）</div>
     </div>

@@ -166,6 +166,12 @@ export async function invalidatePageCache(slug, request) {
 function renderMdPage(page, body, headings) {
   const hasToc = headings.length >= 2;
   const minLevel = hasToc ? Math.min(...headings.map(h => h.level)) : 1;
+  const pageTitle = esc(page.title || page.slug);
+
+  // 表格横滑容器（T4.1）：<table> 自己不能滚动，移动端必须套一层 overflow 容器。
+  // 桌面下 .tbl-wrap 没有任何样式，产物结构与改造前等价（table 仍是块级子元素）。
+  // 这里在 Node 端字符串上做替换，不依赖浏览器端 JS 判断宽度。
+  const bodyHtml = body.replace(/<table\b[\s\S]*?<\/table>/gi, (m) => `<div class="tbl-wrap">${m}</div>`);
 
   // 扩展语法按需加载：只有正文用到才注入对应 CDN 资源
   const hasMermaid = body.includes('<pre class="mermaid">');
@@ -227,21 +233,23 @@ function renderMdPage(page, body, headings) {
   }).join('\n') : '';
 
   const tocSidebar = hasToc ? `
-  <aside class="toc-sidebar" aria-label="目录">
+  <aside class="toc-sidebar" id="tocSidebar" aria-label="目录">
     <div class="toc-inner">
+      <div class="toc-mob-hd"><b>目录</b><button type="button" class="toc-close" id="tocClose" aria-label="关闭目录">×</button></div>
       <div class="toc-hd">目录</div>
       <nav class="toc-nav">
 ${tocItems}
       </nav>
     </div>
-  </aside>` : '';
+  </aside>
+  <div class="toc-backdrop" id="tocBackdrop"></div>` : '';
 
   return `<!DOCTYPE html>
 <html lang="zh">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(page.title || page.slug)}</title>
+<title>${pageTitle}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- 字体异步加载：与主页/后台同一写法。同步 <link> 会阻塞首屏，
@@ -439,6 +447,28 @@ ${mathHead}${codeHead}
   .toc-a:hover  { color: #2a2a2a; background: rgba(0,0,0,.03); }
   .toc-a.active { color: #111; border-left-color: #1a1a1a; background: rgba(0,0,0,.045); font-weight: 600; }
 
+  /* ── 移动端组件基础样式（桌面一律 display:none，零回归）─────────────────
+     顶栏 / 目录抽屉 / Lightbox 的形态定义放在下面的 @media (max-width: 767px) 里；
+     这里只声明「默认不可见」，避免桌面多出空节点参与布局。 */
+  .mob-bar { display: none; }
+  .toc-mob-hd { display: none; }
+  .toc-backdrop { display: none; }
+  .lb {
+    display: none; position: fixed; inset: 0; z-index: 90;
+    align-items: center; justify-content: center;
+    background: rgba(12,12,12,.94);
+    padding: env(safe-area-inset-top) 12px env(safe-area-inset-bottom);
+  }
+  .lb.open { display: flex; }
+  .lb img { max-width: 100%; max-height: 100%; margin: 0; border-radius: 8px; box-shadow: none; object-fit: contain; }
+  .lb-close {
+    position: absolute; top: calc(6px + env(safe-area-inset-top)); right: 6px;
+    width: 44px; height: 44px; padding: 0; border: none; border-radius: 22px;
+    background: rgba(255,255,255,.16); color: #fff; font-size: 1.3rem; line-height: 1;
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .lb-close:active { background: rgba(255,255,255,.3); }
+
   @media (max-width: 1020px) {
     .toc-sidebar { display: none; }
     .page-layout { padding: 0 20px; justify-content: center; max-width: 1280px; }
@@ -454,12 +484,134 @@ ${mathHead}${codeHead}
     h1 { font-size: 1.7rem; }
     h2 { font-size: 1.25rem; }
   }
+
+  /* ── 移动端（< 768px）：顶栏 48 + 目录抽屉 + 正文 17/1.75（T4.1）─────────
+     位置必须在 1020 / 760 / 640 三个断点之后：同权重时以这里为准。
+     注意 .prose 的基础规则里有 min-width:720px，只在桌面（≥1024）生效，
+     1020 断点已把它归零，这里再写一次是防止将来断点被改动后移动端继承到桌面宽度。 */
+  @media (max-width: 767px) {
+    body { padding-top: calc(48px + env(safe-area-inset-top)); }
+
+    .mob-bar {
+      display: flex; position: fixed; top: 0; left: 0; right: 0; z-index: 80;
+      height: calc(48px + env(safe-area-inset-top));
+      padding: env(safe-area-inset-top) 8px 0;
+      align-items: center; gap: 2px;
+      background: rgba(250,250,247,.94);
+      -webkit-backdrop-filter: saturate(180%) blur(12px);
+      backdrop-filter: saturate(180%) blur(12px);
+      border-bottom: 1px solid #eceae4;
+    }
+    .mob-btn {
+      flex: none; display: inline-flex; align-items: center; justify-content: center;
+      width: 44px; height: 44px; padding: 0; border: none; border-radius: 10px;
+      background: transparent; color: #1c1c1c; cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .mob-btn:active,
+    .mob-btn[aria-expanded="true"] { background: rgba(0,0,0,.06); }
+    /* 图标固定 20×20，不随 44 按钮缩放（docs/mobile-design.md §5.1） */
+    .mob-btn svg { width: 20px; height: 20px; flex: none; }
+    .mob-title {
+      flex: 1 1 auto; min-width: 0; padding: 0 4px;
+      font-size: .95rem; font-weight: 600; letter-spacing: -.01em; color: #111;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .mob-gap { flex: none; width: 44px; }
+
+    .page-layout { padding: 0 12px; }
+    .prose {
+      min-width: 0; max-width: 100%;
+      margin: 10px 0 40px; padding: 24px 18px 32px; border-radius: 14px;
+      font-size: 17px; line-height: 1.75;
+    }
+    .prose p { margin: .9em 0; }
+    .prose pre {
+      padding: 16px 14px; border-radius: 10px;
+      -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain;
+    }
+    .prose pre code { font-size: .84em; }
+    .prose blockquote { padding: .6em .9em; }
+    /* 表格横滑：外层 .tbl-wrap 负责滚动，table 自己按内容取宽 */
+    .tbl-wrap {
+      overflow-x: auto; margin: 1.4em 0; border-radius: 12px;
+      -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain;
+    }
+    .tbl-wrap table { margin: 0; width: max-content; min-width: 100%; }
+    .tbl-wrap th, .tbl-wrap td { white-space: nowrap; }
+
+    /* ── 目录：侧栏 → 右侧抽屉 ─────────────────────────────── */
+    .toc-sidebar {
+      display: block; position: fixed; top: 0; right: 0; bottom: 0; left: auto;
+      /* align-self:stretch 必须写：基础规则里的 align-self:flex-start 会让这个
+         绝对定位的 flex 子项按内容取高（实测只有 208px，抽屉只盖住页面顶部）。 */
+      align-self: stretch;
+      width: min(84vw, 320px); max-height: none;
+      padding: calc(4px + env(safe-area-inset-top)) 0 12px;
+      background: #fffefb; border-left: 1px solid #eceae4;
+      box-shadow: -20px 0 48px rgba(0,0,0,.16);
+      z-index: 95; transform: translateX(102%);
+      transition: transform .22s cubic-bezier(.32,.72,0,1);
+    }
+    .toc-sidebar.open { transform: translateX(0); }
+    .toc-inner { max-height: calc(100dvh - 60px - env(safe-area-inset-top)); padding-right: 0; }
+    .toc-mob-hd {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 48px; padding-left: 16px; margin-bottom: 8px;
+      border-bottom: 1px solid #f0eee8;
+    }
+    .toc-mob-hd b {
+      font-size: .8rem; font-weight: 700; letter-spacing: .1em;
+      color: #8a857c; text-transform: uppercase;
+    }
+    .toc-close {
+      flex: none; width: 44px; height: 44px; padding: 0; border: none; border-radius: 10px;
+      background: transparent; color: #7a766e; font-size: 1.3rem; line-height: 1;
+      cursor: pointer; -webkit-tap-highlight-color: transparent;
+    }
+    .toc-hd { display: none; }
+    .toc-a {
+      display: block; min-height: 44px;
+      padding-block: 11px; font-size: .86rem; line-height: 1.4;
+    }
+    .toc-l1, .toc-l2, .toc-l3, .toc-l4 { font-size: .8rem; }
+    .toc-backdrop {
+      display: block; position: fixed; inset: 0; z-index: 92;
+      background: rgba(0,0,0,.38); opacity: 0; pointer-events: none;
+      transition: opacity .2s;
+    }
+    .toc-backdrop.show { opacity: 1; pointer-events: auto; }
+
+    .prose img { cursor: zoom-in; }
+    /* 页脚「Onimg」是独立控件（不是正文行内链接），按 A2 收到 44 高。
+       正文段落里的行内 <a> 例外：撑到 44 会破坏行距，见交付说明。 */
+    .prose .footer a {
+      display: inline-block; vertical-align: middle;
+      min-height: 44px; line-height: 44px; padding: 0 4px;
+    }
+    .prose .footer { margin-top: 2.6em; }
+  }
+
+  /* 减少动效（docs/mobile-design.md §J3） */
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .toc-sidebar, .toc-backdrop { transition: none; }
+  }
 </style>
 </head>
 <body>
+<div class="mob-bar">
+  <button type="button" class="mob-btn" id="mobBack" aria-label="返回">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+  </button>
+  <div class="mob-title">${pageTitle}</div>
+  ${hasToc ? `<button type="button" class="mob-btn" id="mobToc" aria-label="目录" aria-controls="tocSidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+  </button>` : '<span class="mob-gap"></span>'}
+</div>
 <div class="page-layout${hasToc ? '' : ' no-toc'}">
   <article class="prose">
-${body}
+${bodyHtml}
 <div class="footer">Powered by <a href="/">Onimg</a>${page.owner ? ' · @' + esc(page.owner) : ''}</div>
   </article>${tocSidebar}
 </div>
@@ -494,6 +646,119 @@ ${body}
   }
   window.addEventListener('scroll', update, { passive: true });
   update();
+})();
+</script>
+<script>
+/* 移动端交互（< 768px）：目录抽屉 + 图片 Lightbox + 返回。
+   刻意单独成块：上面的 IIFE 在没有目录时会 return，同块代码会被跳过。
+   桌面（>= 768px）下这些入口都 display:none，脚本只做 mq 判断，不改桌面行为。 */
+(function() {
+  var MQ = window.matchMedia('(max-width: 767px)');
+  function isMob() { return MQ ? MQ.matches : false; }
+
+  var sb = document.getElementById('tocSidebar');
+  var bd = document.getElementById('tocBackdrop');
+  var openBtn = document.getElementById('mobToc');
+  var closeBtn = document.getElementById('tocClose');
+  var backBtn = document.getElementById('mobBack');
+
+  // 抽屉与 Lightbox 都可能锁滚动，统一按「谁还开着」决定是否解锁
+  function syncLock() {
+    var lock = (sb && sb.classList.contains('open')) || (lb && lb.classList.contains('open'));
+    document.documentElement.style.overflow = lock ? 'hidden' : '';
+    document.body.style.overflow = lock ? 'hidden' : '';
+  }
+
+  function openToc() {
+    if (!sb) return;
+    sb.classList.add('open');
+    if (bd) bd.classList.add('show');
+    if (openBtn) openBtn.setAttribute('aria-expanded', 'true');
+    syncLock();
+  }
+  function closeToc() {
+    if (!sb) return;
+    sb.classList.remove('open');
+    if (bd) bd.classList.remove('show');
+    if (openBtn) openBtn.setAttribute('aria-expanded', 'false');
+    syncLock();
+  }
+  if (openBtn) openBtn.addEventListener('click', function() {
+    if (sb && sb.classList.contains('open')) closeToc(); else openToc();
+  });
+  if (closeBtn) closeBtn.addEventListener('click', closeToc);
+  if (bd) bd.addEventListener('click', closeToc);
+  if (sb) sb.addEventListener('click', function(e) {
+    var a = e.target && e.target.closest ? e.target.closest('.toc-nav a') : null;
+    if (a) closeToc();
+  }, { passive: true });
+
+  if (backBtn) backBtn.addEventListener('click', function() {
+    var ref = document.referrer || '';
+    if (ref && ref.indexOf(location.origin) === 0 && history.length > 1) history.back();
+    else location.href = '/';
+  });
+
+  // ── Lightbox：点图打开，点遮罩 / 关闭按钮 / Esc 关闭 ──
+  var lb = null, lbImg = null;
+  function ensureLb() {
+    if (lb) return;
+    lb = document.createElement('div');
+    lb.className = 'lb';
+    lb.setAttribute('role', 'dialog');
+    lb.setAttribute('aria-modal', 'true');
+    lb.setAttribute('aria-label', '查看大图');
+    var x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'lb-close';
+    x.setAttribute('aria-label', '关闭');
+    x.textContent = '×';
+    x.addEventListener('click', closeLb);
+    lbImg = document.createElement('img');
+    lbImg.alt = '';
+    lb.appendChild(lbImg);
+    lb.appendChild(x);
+    lb.addEventListener('click', function(e) { if (e.target === lb) closeLb(); });
+    document.body.appendChild(lb);
+  }
+  function openLb(src, alt) {
+    ensureLb();
+    lbImg.setAttribute('src', src);
+    lbImg.setAttribute('alt', alt || '');
+    lb.classList.add('open');
+    syncLock();
+  }
+  function closeLb() {
+    if (!lb) return;
+    lb.classList.remove('open');
+    lbImg.removeAttribute('src');
+    syncLock();
+  }
+
+  var article = document.querySelector('article.prose');
+  if (article) {
+    article.addEventListener('click', function(e) {
+      if (!isMob()) return;
+      var t = e.target;
+      if (!t || t.tagName !== 'IMG') return;
+      if (t.closest('.footer')) return;
+      e.preventDefault();
+      openLb(t.getAttribute('src'), t.getAttribute('alt'));
+    }, { passive: false });
+  }
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key !== 'Escape' && e.keyCode !== 27) return;
+    if (lb && lb.classList.contains('open')) closeLb();
+    else if (sb && sb.classList.contains('open')) closeToc();
+  });
+
+  // 竖屏/横屏切换导致断点变化时把抽屉收回去，避免残留状态
+  function onMq() { if (!isMob()) { closeToc(); closeLb(); } }
+  if (MQ) {
+    if (MQ.addEventListener) MQ.addEventListener('change', onMq);
+    else if (MQ.addListener) MQ.addListener(onMq);
+  }
 })();
 </script>${mermaidScript}${mathScript}${codeScript}
 </body>
@@ -558,6 +823,15 @@ function servePasswordPrompt(slug, page, wrong) {
   .footer{margin-top:24px;text-align:center;font-size:.72rem;color:#9a9a9a}
   .footer a{color:#c2c2c2;text-decoration:none}
   .footer a:hover{color:#f7f7f7}
+  /* 移动端（< 768px）：100dvh 解决 iOS 地址栏收放导致的高度跳动；输入 16px 防聚焦放大；
+     按钮 44 满足触控热区（docs/mobile-design.md §5.1）。桌面规则不动。 */
+  @media (max-width: 767px) {
+    body{min-height:100vh;min-height:100dvh;padding:16px calc(16px + env(safe-area-inset-right)) 16px calc(16px + env(safe-area-inset-left))}
+    .card{padding:28px 20px;border-radius:14px}
+    .sub{margin-bottom:22px}
+    input{font-size:16px;height:44px;padding:0 14px;margin-bottom:12px}
+    button{min-height:44px;padding:12px}
+  }
 </style>
 </head>
 <body>
