@@ -104,6 +104,31 @@ export function renderAdminPage() {
 
     /* ── Sidebar nav click feedback (keyframe kept, referenced via arbitrary animate-[] value) ── */
     @keyframes navRipple { to { transform: translate(-50%,-50%) scale(4); opacity: 0; } }
+
+    /* ── 后台移动端（< 768px）：筛选条 / 批量条 ── */
+    @media (max-width: 767px) {
+      /* 搜索独占一行，其余筛选控件折行；自定义下拉不许撑破视口 */
+      #gallerySearch, #trashSearch, #adminPageSearch, #auditActor { width: 100%; min-width: 0; }
+      .toolbar { row-gap: 8px; }
+      .toolbar .cs-wrap { min-width: 0; max-width: 100%; }
+      .toolbar > select, .toolbar .cs-btn { max-width: 100%; }
+      /* 批量条：固定在 5 Tab 之上（60 Tab + 12 间距 + 安全区），横向可滑 */
+      #bulkBar.show,
+      #adminPageBulkBar[style*="flex"] {
+        position: fixed;
+        left: 12px;
+        right: 12px;
+        bottom: calc(72px + env(safe-area-inset-bottom));
+        z-index: 7;
+        margin: 0;
+        min-height: 56px;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, .28);
+      }
+      .settings-card { padding: 16px; }
+    }
   </style>
 </head>
 <body>
@@ -114,7 +139,7 @@ export function renderAdminPage() {
   <button class="ml-auto px-3 py-1 bg-none border border-amber-r text-amber rounded-xs cursor-pointer text-xs font-sans" onclick="triggerReLogin()">重新登录</button>
 </div>
 <div class="mob-header fixed inset-x-0 top-0 z-20 flex h-12 items-center gap-3 border-b border-bd bg-bg-2 px-4 md:hidden">
-  <button class="flex h-8 w-8 items-center justify-center rounded-sm border border-bd bg-transparent text-tx-3 cursor-pointer transition hover:border-bd-2 hover:text-tx" id="sidebarToggle"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="2" y1="4" x2="14" y2="4"/><line x1="2" y1="8" x2="14" y2="8"/><line x1="2" y1="12" x2="14" y2="12"/></svg></button>
+  <button class="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm border border-bd bg-transparent text-tx-3 cursor-pointer transition hover:border-bd-2 hover:text-tx" id="sidebarToggle" aria-label="打开导航"><svg class="h-5 w-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="2" y1="4" x2="14" y2="4"/><line x1="2" y1="8" x2="14" y2="8"/><line x1="2" y1="12" x2="14" y2="12"/></svg></button>
   <span class="text-md font-bold tracking-[-.01em]">Onimg Admin</span>
 </div>
 <div class="sidebar-mask fixed inset-0 z-[9] hidden bg-black/60 [&.show]:block" id="sidebarMask"></div>
@@ -131,7 +156,7 @@ export function renderAdminPage() {
     </div>
     <div class="mb-8 text-sm text-tx-3">使用管理员账号登录后台</div>
     <div class="flex flex-col gap-2 mb-5"><label class="text-2xs font-bold uppercase tracking-[.1em] text-tx-3">用户名</label><input class="h-9 w-full rounded-sm border border-bd bg-bg-2 px-3 font-sans text-sm text-tx outline-none transition focus:border-bd-focus focus:shadow-[var(--focus-ring)]" type="text" id="loginUser" placeholder="admin" autocomplete="username"></div>
-    <div class="flex flex-col gap-2 mb-4"><label class="text-2xs font-bold uppercase tracking-[.1em] text-tx-3">密码</label><div class="relative"><input class="h-9 w-full rounded-sm border border-bd bg-bg-2 px-3 pr-10 font-sans text-sm text-tx outline-none transition focus:border-bd-focus focus:shadow-[var(--focus-ring)]" type="password" id="loginPass" placeholder="••••••••" autocomplete="current-password"><button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 flex h-4 w-4 items-center justify-center border-none bg-transparent p-0 text-tx-3 cursor-pointer transition hover:text-tx-2" id="loginPassToggle" title="显示/隐藏密码"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/><circle cx="8" cy="8" r="2"/></svg></button></div></div>
+    <div class="flex flex-col gap-2 mb-4"><label class="text-2xs font-bold uppercase tracking-[.1em] text-tx-3">密码</label><div class="relative"><input class="h-9 w-full rounded-sm border border-bd bg-bg-2 px-3 pr-10 font-sans text-sm text-tx outline-none transition focus:border-bd-focus focus:shadow-[var(--focus-ring)]" type="password" id="loginPass" placeholder="••••••••" autocomplete="current-password"><button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 flex h-4 w-4 items-center justify-center border-none bg-transparent p-0 text-tx-3 cursor-pointer transition hover:text-tx-2 max-md:right-0 max-md:h-11 max-md:w-11 [&_svg]:h-4 [&_svg]:w-4" id="loginPassToggle" title="显示/隐藏密码"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/><circle cx="8" cy="8" r="2"/></svg></button></div></div>
     <label class="mb-6 flex items-center gap-2 cursor-pointer select-none text-sm text-tx-2"><input class="h-4 w-4 cursor-pointer accent-tx" type="checkbox" id="loginRemember">记住我 30 天</label>
     <button class="btn-login w-full rounded-sm border-none bg-accent h-9 px-4 font-sans text-md font-bold text-tx-inv transition  hover:bg-accent-hover  disabled:cursor-not-allowed disabled:bg-bg-5 disabled:text-tx-3 disabled:shadow-none [&.loading]:pointer-events-none [&.loading]:before:content-[''] [&.loading]:before:inline-block [&.loading]:before:mr-2 [&.loading]:before:h-4 [&.loading]:before:w-4 [&.loading]:before:align-middle [&.loading]:before:rounded-full [&.loading]:before:border-2 [&.loading]:before:border-[var(--tx-inv)] [&.loading]:before:border-t-transparent [&.loading]:before:animate-[loginSpin_.6s_linear_infinite]" id="loginBtn">登录</button>
     <div class="mt-3 min-h-5 text-center text-xs text-red" id="loginErr"></div>
@@ -191,7 +216,7 @@ export function renderAdminPage() {
         </button>
       </nav>
       <div class="border-t border-bd px-2 pt-1 pb-2">
-        <a class="flex items-center gap-2 rounded-sm px-3 py-2 text-sm text-tx-3 no-underline transition hover:bg-bg-hover hover:text-tx-2" href="/">
+        <a class="flex items-center gap-2 rounded-sm px-3 py-2 text-sm text-tx-3 no-underline transition hover:bg-bg-hover hover:text-tx-2 max-md:min-h-11" href="/">
           <span class="nav-icon flex h-4 w-4 shrink-0 items-center justify-center text-inherit [&_svg]:h-4 [&_svg]:w-4"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><line x1="10" y1="8" x2="2" y2="8"/><polyline points="5,5 2,8 5,11"/><line x1="7" y1="3" x2="14" y2="3"/><line x1="7" y1="13" x2="14" y2="13"/></svg></span>
           前台主页
         </a>
@@ -208,9 +233,9 @@ export function renderAdminPage() {
       </div>
       <div class="border-t border-bd px-2 pt-2 pb-3">
         <div class="theme-switch flex w-full items-stretch gap-1 rounded-sm border border-bd-2 bg-bg-2 p-1">
-          <button class="theme-opt flex flex-1 cursor-pointer items-center justify-center rounded-sm border-none bg-transparent py-2 text-tx-3 transition [&.active]:bg-bg-5 [&.active]:text-tx hover:text-tx" data-theme-val="system" title="跟随系统"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="2.5" width="13" height="9" rx="1"/><line x1="5.5" y1="13.5" x2="10.5" y2="13.5"/><line x1="8" y1="11.5" x2="8" y2="13.5"/></svg></button>
-          <button class="theme-opt flex flex-1 cursor-pointer items-center justify-center rounded-sm border-none bg-transparent py-2 text-tx-3 transition [&.active]:bg-bg-5 [&.active]:text-tx hover:text-tx" data-theme-val="light" title="浅色"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="3"/><line x1="8" y1="1" x2="8" y2="2.3"/><line x1="8" y1="13.7" x2="8" y2="15"/><line x1="1" y1="8" x2="2.3" y2="8"/><line x1="13.7" y1="8" x2="15" y2="8"/><line x1="3.05" y1="3.05" x2="3.96" y2="3.96"/><line x1="12.04" y1="12.04" x2="12.95" y2="12.95"/><line x1="3.05" y1="12.95" x2="3.96" y2="12.04"/><line x1="12.04" y1="3.96" x2="12.95" y2="3.05"/></svg></button>
-          <button class="theme-opt flex flex-1 cursor-pointer items-center justify-center rounded-sm border-none bg-transparent py-2 text-tx-3 transition [&.active]:bg-bg-5 [&.active]:text-tx hover:text-tx" data-theme-val="dark" title="暗色"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 9.5A6 6 0 1 1 6.5 2.5a5 5 0 0 0 7 7z"/></svg></button>
+          <button class="theme-opt flex flex-1 cursor-pointer items-center justify-center rounded-sm border-none bg-transparent py-2 text-tx-3 transition [&.active]:bg-bg-5 [&.active]:text-tx hover:text-tx max-md:min-h-10" data-theme-val="system" title="跟随系统"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="2.5" width="13" height="9" rx="1"/><line x1="5.5" y1="13.5" x2="10.5" y2="13.5"/><line x1="8" y1="11.5" x2="8" y2="13.5"/></svg></button>
+          <button class="theme-opt flex flex-1 cursor-pointer items-center justify-center rounded-sm border-none bg-transparent py-2 text-tx-3 transition [&.active]:bg-bg-5 [&.active]:text-tx hover:text-tx max-md:min-h-10" data-theme-val="light" title="浅色"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="3"/><line x1="8" y1="1" x2="8" y2="2.3"/><line x1="8" y1="13.7" x2="8" y2="15"/><line x1="1" y1="8" x2="2.3" y2="8"/><line x1="13.7" y1="8" x2="15" y2="8"/><line x1="3.05" y1="3.05" x2="3.96" y2="3.96"/><line x1="12.04" y1="12.04" x2="12.95" y2="12.95"/><line x1="3.05" y1="12.95" x2="3.96" y2="12.04"/><line x1="12.04" y1="3.96" x2="12.95" y2="3.05"/></svg></button>
+          <button class="theme-opt flex flex-1 cursor-pointer items-center justify-center rounded-sm border-none bg-transparent py-2 text-tx-3 transition [&.active]:bg-bg-5 [&.active]:text-tx hover:text-tx max-md:min-h-10" data-theme-val="dark" title="暗色"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 9.5A6 6 0 1 1 6.5 2.5a5 5 0 0 0 7 7z"/></svg></button>
         </div>
       </div>
     </aside>
@@ -218,18 +243,18 @@ export function renderAdminPage() {
     <div class="flex-1 min-w-0 bg-bg ml-0 md:ml-60">
 
       <!-- ── Dashboard ── -->
-      <div class="section active hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block mob:px-5 md:px-6 md:pt-8 lg:px-8" id="section-dashboard">
+      <div class="section active hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block mob:px-5 md:px-6 md:pt-8 lg:px-8 max-md:pb-[calc(96px+env(safe-area-inset-bottom))]" id="section-dashboard">
         <div class="page-header border-b border-bd mb-6 pb-4 md:mb-8 md:pb-6">
           <div class="text-xl font-extrabold tracking-[-.03em] text-tx mb-2 md:text-2xl">概览</div>
           <div class="text-sm font-medium text-tx-3">存储用量与访问统计</div>
         </div>
         <div class="stats-row grid grid-cols-2 gap-3 mb-6 sm:grid-cols-[repeat(auto-fit,minmax(190px,1fr))]">
-          <div class="stat-card relative overflow-hidden rounded-md border border-bd bg-bg-3 shadow-none transition py-5 px-4 md:pt-6 md:px-5 md:pb-5 hover:border-bd-2 hover:bg-bg-4 "><svg class="absolute right-3 top-1/2 -translate-y-1/2 h-9 w-9 opacity-[.09] pointer-events-none select-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8" cy="10" r="2"/><path d="M2 17l6-6 4 4 3-3 7 7"/></svg><div class="mb-3 text-2xs font-bold uppercase tracking-[.12em] text-tx-2">图片总数</div><div class="font-mono text-4xl font-bold leading-none tracking-[-.04em] text-tx" id="statImages">—</div><div class="mt-2 text-xs font-medium text-tx-2">张</div><div class="stat-spark mt-2 flex items-center gap-2 h-5" id="statImagesSpark"></div></div>
-          <div class="stat-card relative overflow-hidden rounded-md border border-bd bg-bg-3 shadow-none transition py-5 px-4 md:pt-6 md:px-5 md:pb-5 hover:border-bd-2 hover:bg-bg-4 "><svg class="absolute right-3 top-1/2 -translate-y-1/2 h-9 w-9 opacity-[.09] pointer-events-none select-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/><path d="M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/></svg><div class="mb-3 text-2xs font-bold uppercase tracking-[.12em] text-tx-2">存储用量</div><div class="font-mono text-4xl font-bold leading-none tracking-[-.04em] text-tx" id="statSize">—</div><div class="mt-2 text-xs font-medium text-tx-2" id="statSizeUnit"></div><div class="stat-spark mt-2 flex items-center gap-2 h-5" id="statSizeSpark"></div></div>
-          <div class="stat-card relative overflow-hidden rounded-md border border-bd bg-bg-3 shadow-none transition py-5 px-4 md:pt-6 md:px-5 md:pb-5 hover:border-bd-2 hover:bg-bg-4 "><svg class="absolute right-3 top-1/2 -translate-y-1/2 h-9 w-9 opacity-[.09] pointer-events-none select-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a5 5 0 0 1-1-9.9 6 6 0 0 1 11.3-2A5 5 0 0 1 18 18H7z"/></svg><div class="mb-3 text-2xs font-bold uppercase tracking-[.12em] text-tx-2">免费额度剩余</div><div class="font-mono text-4xl font-bold leading-none tracking-[-.04em] text-tx" id="statFree">—</div><div class="mt-2 text-xs font-medium text-tx-2">GB / 10 GB</div><div class="stat-spark mt-2 flex items-center gap-2 h-5" id="statFreeSpark"></div></div>
-          <div class="stat-card relative overflow-hidden rounded-md border border-bd bg-bg-3 shadow-none transition py-5 px-4 md:pt-6 md:px-5 md:pb-5 hover:border-bd-2 hover:bg-bg-4 "><svg class="absolute right-3 top-1/2 -translate-y-1/2 h-9 w-9 opacity-[.09] pointer-events-none select-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 12S5 5 12 5s10.5 7 10.5 7-3.5 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3"/></svg><div class="mb-3 text-2xs font-bold uppercase tracking-[.12em] text-tx-2">图片访问次数</div><div class="font-mono text-4xl font-bold leading-none tracking-[-.04em] text-tx" id="statViews">—</div><div class="mt-2 text-xs font-medium text-tx-2">次</div><div class="stat-spark mt-2 flex items-center gap-2 h-5" id="statViewsSpark"></div></div>
-          <div class="stat-card relative overflow-hidden rounded-md border border-bd bg-bg-3 shadow-none transition py-5 px-4 md:pt-6 md:px-5 md:pb-5 hover:border-bd-2 hover:bg-bg-4 "><svg class="absolute right-3 top-1/2 -translate-y-1/2 h-9 w-9 opacity-[.09] pointer-events-none select-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h9l5 5v15H6V2z"/><path d="M15 2v5h5"/><line x1="9" y1="13" x2="16" y2="13"/><line x1="9" y1="17" x2="16" y2="17"/></svg><div class="mb-3 text-2xs font-bold uppercase tracking-[.12em] text-tx-2">托管页面数</div><div class="font-mono text-4xl font-bold leading-none tracking-[-.04em] text-tx" id="statPages">—</div><div class="mt-2 text-xs font-medium text-tx-2">个</div><div class="stat-spark mt-2 flex items-center gap-2 h-5" id="statPagesSpark"></div></div>
-          <div class="stat-card relative overflow-hidden rounded-md border border-bd bg-bg-3 shadow-none transition py-5 px-4 md:pt-6 md:px-5 md:pb-5 hover:border-bd-2 hover:bg-bg-4 "><svg class="absolute right-3 top-1/2 -translate-y-1/2 h-9 w-9 opacity-[.09] pointer-events-none select-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,18 9,10 13,14 22,4"/><polyline points="16,4 22,4 22,10"/></svg><div class="mb-3 text-2xs font-bold uppercase tracking-[.12em] text-tx-2">页面访问次数</div><div class="font-mono text-4xl font-bold leading-none tracking-[-.04em] text-tx" id="statPageViews">—</div><div class="mt-2 text-xs font-medium text-tx-2">次</div><div class="stat-spark mt-2 flex items-center gap-2 h-5" id="statPageViewsSpark"></div></div>
+          <div class="stat-card relative overflow-hidden rounded-md border border-bd bg-bg-3 shadow-none transition py-5 px-4 md:pt-6 md:px-5 md:pb-5 hover:border-bd-2 hover:bg-bg-4 "><svg class="absolute right-3 top-1/2 -translate-y-1/2 h-9 w-9 opacity-[.09] pointer-events-none select-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8" cy="10" r="2"/><path d="M2 17l6-6 4 4 3-3 7 7"/></svg><div class="mb-3 text-2xs font-bold uppercase tracking-[.12em] text-tx-2">图片总数</div><div class="min-w-0 truncate font-mono text-[30px] font-bold leading-none tracking-[-.04em] text-tx md:text-4xl" id="statImages">—</div><div class="mt-2 text-xs font-medium text-tx-2">张</div><div class="stat-spark mt-2 flex items-center gap-2 h-5" id="statImagesSpark"></div></div>
+          <div class="stat-card relative overflow-hidden rounded-md border border-bd bg-bg-3 shadow-none transition py-5 px-4 md:pt-6 md:px-5 md:pb-5 hover:border-bd-2 hover:bg-bg-4 "><svg class="absolute right-3 top-1/2 -translate-y-1/2 h-9 w-9 opacity-[.09] pointer-events-none select-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/><path d="M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/></svg><div class="mb-3 text-2xs font-bold uppercase tracking-[.12em] text-tx-2">存储用量</div><div class="min-w-0 truncate font-mono text-[30px] font-bold leading-none tracking-[-.04em] text-tx md:text-4xl" id="statSize">—</div><div class="mt-2 text-xs font-medium text-tx-2" id="statSizeUnit"></div><div class="stat-spark mt-2 flex items-center gap-2 h-5" id="statSizeSpark"></div></div>
+          <div class="stat-card relative overflow-hidden rounded-md border border-bd bg-bg-3 shadow-none transition py-5 px-4 md:pt-6 md:px-5 md:pb-5 hover:border-bd-2 hover:bg-bg-4 "><svg class="absolute right-3 top-1/2 -translate-y-1/2 h-9 w-9 opacity-[.09] pointer-events-none select-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a5 5 0 0 1-1-9.9 6 6 0 0 1 11.3-2A5 5 0 0 1 18 18H7z"/></svg><div class="mb-3 text-2xs font-bold uppercase tracking-[.12em] text-tx-2">免费额度剩余</div><div class="min-w-0 truncate font-mono text-[30px] font-bold leading-none tracking-[-.04em] text-tx md:text-4xl" id="statFree">—</div><div class="mt-2 text-xs font-medium text-tx-2">GB / 10 GB</div><div class="stat-spark mt-2 flex items-center gap-2 h-5" id="statFreeSpark"></div></div>
+          <div class="stat-card relative overflow-hidden rounded-md border border-bd bg-bg-3 shadow-none transition py-5 px-4 md:pt-6 md:px-5 md:pb-5 hover:border-bd-2 hover:bg-bg-4 "><svg class="absolute right-3 top-1/2 -translate-y-1/2 h-9 w-9 opacity-[.09] pointer-events-none select-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 12S5 5 12 5s10.5 7 10.5 7-3.5 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3"/></svg><div class="mb-3 text-2xs font-bold uppercase tracking-[.12em] text-tx-2">图片访问次数</div><div class="min-w-0 truncate font-mono text-[30px] font-bold leading-none tracking-[-.04em] text-tx md:text-4xl" id="statViews">—</div><div class="mt-2 text-xs font-medium text-tx-2">次</div><div class="stat-spark mt-2 flex items-center gap-2 h-5" id="statViewsSpark"></div></div>
+          <div class="stat-card relative overflow-hidden rounded-md border border-bd bg-bg-3 shadow-none transition py-5 px-4 md:pt-6 md:px-5 md:pb-5 hover:border-bd-2 hover:bg-bg-4 "><svg class="absolute right-3 top-1/2 -translate-y-1/2 h-9 w-9 opacity-[.09] pointer-events-none select-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h9l5 5v15H6V2z"/><path d="M15 2v5h5"/><line x1="9" y1="13" x2="16" y2="13"/><line x1="9" y1="17" x2="16" y2="17"/></svg><div class="mb-3 text-2xs font-bold uppercase tracking-[.12em] text-tx-2">托管页面数</div><div class="min-w-0 truncate font-mono text-[30px] font-bold leading-none tracking-[-.04em] text-tx md:text-4xl" id="statPages">—</div><div class="mt-2 text-xs font-medium text-tx-2">个</div><div class="stat-spark mt-2 flex items-center gap-2 h-5" id="statPagesSpark"></div></div>
+          <div class="stat-card relative overflow-hidden rounded-md border border-bd bg-bg-3 shadow-none transition py-5 px-4 md:pt-6 md:px-5 md:pb-5 hover:border-bd-2 hover:bg-bg-4 "><svg class="absolute right-3 top-1/2 -translate-y-1/2 h-9 w-9 opacity-[.09] pointer-events-none select-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,18 9,10 13,14 22,4"/><polyline points="16,4 22,4 22,10"/></svg><div class="mb-3 text-2xs font-bold uppercase tracking-[.12em] text-tx-2">页面访问次数</div><div class="min-w-0 truncate font-mono text-[30px] font-bold leading-none tracking-[-.04em] text-tx md:text-4xl" id="statPageViews">—</div><div class="mt-2 text-xs font-medium text-tx-2">次</div><div class="stat-spark mt-2 flex items-center gap-2 h-5" id="statPageViewsSpark"></div></div>
         </div>
 
         <!-- CF 免费额度 -->
@@ -453,36 +478,39 @@ export function renderAdminPage() {
                table-fixed 之后只有「文件名 / 标题 / 名称」那一列吃剩余宽度，
                其余列按下面 th 上写死的宽度紧凑排列。文件名在列内用 .truncate 截断。 -->
           <div class="dash-tab-pane active hidden [&.active]:block" id="dashTabImages">
-            <div class="table-wrap overflow-x-auto rounded-md border border-bd bg-bg-3 !rounded-none !border-none">
-              <table class="data-table w-full table-fixed border-collapse text-sm [&_th]:whitespace-nowrap [&_th]:border-b [&_th]:border-bd-2 [&_th]:bg-bg-2 [&_th]:px-3 [&_th]:h-10 [&_th]:py-2 [&_th]:text-left [&_th]:text-2xs [&_th]:font-bold [&_th]:uppercase [&_th]:tracking-[.11em] [&_th]:text-tx-2 [&_td]:border-b [&_td]:border-bd [&_td]:px-3 [&_td]:py-2 [&_td]:align-middle [&_td]:text-tx [&_tr:last-child_td]:border-b-0 [&_tbody_tr:hover_td]:bg-bg-hover">
+            <div class="table-wrap hidden overflow-x-auto rounded-md border border-bd bg-bg-3 !rounded-none !border-none md:block">
+              <table class="data-table w-full table-fixed border-collapse max-md:min-w-[560px] text-sm [&_th]:whitespace-nowrap [&_th]:border-b [&_th]:border-bd-2 [&_th]:bg-bg-2 [&_th]:px-3 [&_th]:h-10 [&_th]:py-2 [&_th]:text-left [&_th]:text-2xs [&_th]:font-bold [&_th]:uppercase [&_th]:tracking-[.11em] [&_th]:text-tx-2 [&_td]:border-b [&_td]:border-bd [&_td]:px-3 [&_td]:py-2 [&_td]:align-middle [&_td]:text-tx [&_tr:last-child_td]:border-b-0 [&_tbody_tr:hover_td]:bg-bg-hover">
                 <thead><tr><th class="w-[64px]">图片</th><th>文件名</th><th class="w-[88px]">类型</th><th class="w-[96px]">总访问</th><th class="w-[120px]">最后访问</th><th class="w-[88px]">操作</th></tr></thead>
                 <tbody id="topImagesBody"><tr><td colspan="6" class="text-center text-tx-3 p-8">加载中…</td></tr></tbody>
               </table>
             </div>
+            <div class="flex flex-col gap-2 p-3 md:hidden" id="topImagesCards"></div>
           </div>
 
           <div class="dash-tab-pane hidden [&.active]:block" id="dashTabPages">
-            <div class="table-wrap overflow-x-auto rounded-md border border-bd bg-bg-3 !rounded-none !border-none">
-              <table class="data-table w-full table-fixed border-collapse text-sm [&_th]:whitespace-nowrap [&_th]:border-b [&_th]:border-bd-2 [&_th]:bg-bg-2 [&_th]:px-3 [&_th]:h-10 [&_th]:py-2 [&_th]:text-left [&_th]:text-2xs [&_th]:font-bold [&_th]:uppercase [&_th]:tracking-[.11em] [&_th]:text-tx-2 [&_td]:border-b [&_td]:border-bd [&_td]:px-3 [&_td]:py-2 [&_td]:align-middle [&_td]:text-tx [&_tr:last-child_td]:border-b-0 [&_tbody_tr:hover_td]:bg-bg-hover">
+            <div class="table-wrap hidden overflow-x-auto rounded-md border border-bd bg-bg-3 !rounded-none !border-none md:block">
+              <table class="data-table w-full table-fixed border-collapse max-md:min-w-[560px] text-sm [&_th]:whitespace-nowrap [&_th]:border-b [&_th]:border-bd-2 [&_th]:bg-bg-2 [&_th]:px-3 [&_th]:h-10 [&_th]:py-2 [&_th]:text-left [&_th]:text-2xs [&_th]:font-bold [&_th]:uppercase [&_th]:tracking-[.11em] [&_th]:text-tx-2 [&_td]:border-b [&_td]:border-bd [&_td]:px-3 [&_td]:py-2 [&_td]:align-middle [&_td]:text-tx [&_tr:last-child_td]:border-b-0 [&_tbody_tr:hover_td]:bg-bg-hover">
                 <thead><tr><th>标题 / Slug</th><th class="w-[88px]">类型</th><th class="w-[96px]">总访问</th><th class="w-[120px]">最后访问</th><th class="w-[88px]">操作</th></tr></thead>
                 <tbody id="topPagesBody"><tr><td colspan="5" class="text-center text-tx-3 p-8">加载中…</td></tr></tbody>
               </table>
             </div>
+            <div class="flex flex-col gap-2 p-3 md:hidden" id="topPagesCards"></div>
           </div>
 
           <div class="dash-tab-pane hidden [&.active]:block" id="dashTabProtos">
-            <div class="table-wrap overflow-x-auto rounded-md border border-bd bg-bg-3 !rounded-none !border-none">
-              <table class="data-table w-full table-fixed border-collapse text-sm [&_th]:whitespace-nowrap [&_th]:border-b [&_th]:border-bd-2 [&_th]:bg-bg-2 [&_th]:px-3 [&_th]:h-10 [&_th]:py-2 [&_th]:text-left [&_th]:text-2xs [&_th]:font-bold [&_th]:uppercase [&_th]:tracking-[.11em] [&_th]:text-tx-2 [&_td]:border-b [&_td]:border-bd [&_td]:px-3 [&_td]:py-2 [&_td]:align-middle [&_td]:text-tx [&_tr:last-child_td]:border-b-0 [&_tbody_tr:hover_td]:bg-bg-hover">
+            <div class="table-wrap hidden overflow-x-auto rounded-md border border-bd bg-bg-3 !rounded-none !border-none md:block">
+              <table class="data-table w-full table-fixed border-collapse max-md:min-w-[560px] text-sm [&_th]:whitespace-nowrap [&_th]:border-b [&_th]:border-bd-2 [&_th]:bg-bg-2 [&_th]:px-3 [&_th]:h-10 [&_th]:py-2 [&_th]:text-left [&_th]:text-2xs [&_th]:font-bold [&_th]:uppercase [&_th]:tracking-[.11em] [&_th]:text-tx-2 [&_td]:border-b [&_td]:border-bd [&_td]:px-3 [&_td]:py-2 [&_td]:align-middle [&_td]:text-tx [&_tr:last-child_td]:border-b-0 [&_tbody_tr:hover_td]:bg-bg-hover">
                 <thead><tr><th>名称</th><th class="w-[88px]">类型</th><th class="w-[120px]">作者</th><th class="w-[96px]">总访问</th><th class="w-[120px]">最后访问</th><th class="w-[216px]">操作</th></tr></thead>
                 <tbody id="topProtosBody"><tr><td colspan="6" class="text-center text-tx-3 p-8">加载中…</td></tr></tbody>
               </table>
             </div>
+            <div class="flex flex-col gap-2 p-3 md:hidden" id="topProtosCards"></div>
           </div>
         </div>
       </div>
 
       <!-- ── Images ── -->
-      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block mob:px-5 md:px-6 md:pt-8 lg:px-8" id="section-images">
+      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block mob:px-5 md:px-6 md:pt-8 lg:px-8 max-md:pb-[calc(96px+env(safe-area-inset-bottom))]" id="section-images">
         <div class="page-header border-b border-bd mb-6 pb-4 md:mb-8 md:pb-6">
           <div class="text-xl font-extrabold tracking-[-.03em] text-tx mb-2 md:text-2xl">图库管理</div>
           <div class="text-sm font-medium text-tx-3">查看、删除图片及访问统计</div>
@@ -524,7 +552,7 @@ export function renderAdminPage() {
       <!-- 回收站（管理端视角：所有用户）。数据走用户端同一套 /api/trash，
            后端已认 admin token 并按角色决定范围（trash.js 的 resolveActor），
            所以这里不再复制一份接口，只是换了个管理视图。 -->
-      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block mob:px-5 md:px-6 md:pt-8 lg:px-8" id="section-trash">
+      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block mob:px-5 md:px-6 md:pt-8 lg:px-8 max-md:pb-[calc(96px+env(safe-area-inset-bottom))]" id="section-trash">
         <div class="page-header border-b border-bd mb-6 pb-4 md:mb-8 md:pb-6">
           <div class="text-xl font-extrabold tracking-[-.03em] text-tx mb-2 md:text-2xl">回收站</div>
           <div class="text-sm font-medium text-tx-3">删除的图片与原型保留 30 天，可按用户查看、恢复或彻底删除</div>
@@ -541,14 +569,15 @@ export function renderAdminPage() {
           <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" id="trashRefresh"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.65 4.35A6 6 0 1 0 14 8"/><polyline points="13.5,1.5 13.5,4.5 10.5,4.5"/></svg>刷新</button>
         </div>
         <div class="mb-2 text-xs text-tx-3" id="trashSummary"></div>
-        <div class="overflow-hidden rounded-md border border-bd bg-bg-3">
+        <div class="hidden overflow-hidden rounded-md border border-bd bg-bg-3 md:block">
           <div class="p-12 text-center text-md text-tx-3" id="trashEmpty">加载中…</div>
           <div id="trashGroups"></div>
         </div>
+        <div class="flex flex-col gap-3 md:hidden" id="trashCards"></div>
       </div>
 
       <!-- ── Users ── -->
-      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block mob:px-5 md:px-6 md:pt-8 lg:px-8" id="section-users">
+      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block mob:px-5 md:px-6 md:pt-8 lg:px-8 max-md:pb-[calc(96px+env(safe-area-inset-bottom))]" id="section-users">
         <div class="page-header border-b border-bd mb-6 pb-4 md:mb-8 md:pb-6">
           <div class="text-xl font-extrabold tracking-[-.03em] text-tx mb-2 md:text-2xl">用户管理</div>
           <div class="text-sm font-medium text-tx-3">创建账号并设置上传权限</div>
@@ -558,16 +587,17 @@ export function renderAdminPage() {
           <div class="min-w-[20px] flex-1"></div>
           <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-transparent bg-accent px-3 py-2 text-sm font-semibold leading-tight text-tx-inv transition hover:bg-accent-hover  disabled:cursor-not-allowed disabled:bg-bg-5 disabled:text-tx-3 disabled:shadow-none" id="createUserBtn">+ 新建用户</button>
         </div>
-        <div class="overflow-auto rounded-md border border-bd bg-bg-3">
+        <div class="hidden overflow-auto rounded-md border border-bd bg-bg-3 md:block">
           <table class="data-table w-full border-collapse text-sm [&_th]:whitespace-nowrap [&_th]:border-b [&_th]:border-bd-2 [&_th]:bg-bg-2 [&_th]:px-3 [&_th]:h-10 [&_th]:py-2 [&_th]:text-left [&_th]:text-2xs [&_th]:font-bold [&_th]:uppercase [&_th]:tracking-[.11em] [&_th]:text-tx-2 [&_td]:border-b [&_td]:border-bd [&_td]:px-3 [&_td]:py-2 [&_td]:align-middle [&_td]:text-tx [&_tr:last-child_td]:border-b-0 [&_tbody_tr:hover_td]:bg-bg-hover">
             <thead><tr><th>用户名</th><th>权限</th><th>上传统计</th><th>限制</th><th>登录状态</th><th>操作</th></tr></thead>
             <tbody id="usersBody"><tr><td colspan="6" class="text-center text-tx-3 p-6">加载中…</td></tr></tbody>
           </table>
         </div>
+        <div class="flex flex-col gap-2 md:hidden" id="usersCards"></div>
       </div>
 
       <!-- ── Pages ── -->
-      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block mob:px-5 md:px-6 md:pt-8 lg:px-8" id="section-pages">
+      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block mob:px-5 md:px-6 md:pt-8 lg:px-8 max-md:pb-[calc(96px+env(safe-area-inset-bottom))]" id="section-pages">
         <div class="page-header border-b border-bd mb-6 pb-4 md:mb-8 md:pb-6">
           <div class="text-xl font-extrabold tracking-[-.03em] text-tx mb-2 md:text-2xl">页面管理</div>
           <div class="text-sm font-medium text-tx-3">托管的 MD / HTML 文档</div>
@@ -600,7 +630,7 @@ export function renderAdminPage() {
           <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx !px-3 !py-1 !text-sm" id="adminPageCancelSel">取消</button>
         </div>
         <div class="pg-reorder-hint mb-2 text-xs text-tx-3" id="adminPageReorderHint">拖动 <span class="text-tx-2">⠿</span> 手柄排序，拖到不同项目/分组行可移动页面</div>
-        <div class="table-wrap overflow-x-auto rounded-md border border-bd bg-bg-3">
+        <div class="table-wrap hidden overflow-x-auto rounded-md border border-bd bg-bg-3 md:block">
           <table class="data-table w-full border-collapse text-sm [&_th]:whitespace-nowrap [&_th]:border-b [&_th]:border-bd-2 [&_th]:bg-bg-2 [&_th]:px-3 [&_th]:h-10 [&_th]:py-2 [&_th]:text-left [&_th]:text-2xs [&_th]:font-bold [&_th]:uppercase [&_th]:tracking-[.1em] [&_th]:text-tx-2 [&_td]:border-b [&_td]:border-bd [&_td]:px-3 [&_td]:py-2 [&_td]:align-middle [&_td]:text-tx [&_tr:last-child_td]:border-b-0 [&_tbody_tr:hover_td]:bg-bg-hover">
             <thead><tr>
               <th class="pg-drag-col hidden w-[28px] text-center [&.scoped]:table-cell" id="pgDragHead"></th>
@@ -616,10 +646,11 @@ export function renderAdminPage() {
             <tbody id="adminPagesBody"><tr><td colspan="10" class="text-center text-tx-3 p-6">加载中…</td></tr></tbody>
           </table>
         </div>
+        <div class="flex flex-col gap-2 md:hidden" id="adminPagesCards"></div>
       </div>
 
       <!-- ── Protos ── -->
-      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block mob:px-5 md:px-6 md:pt-8 lg:px-8" id="section-protos">
+      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block mob:px-5 md:px-6 md:pt-8 lg:px-8 max-md:pb-[calc(96px+env(safe-area-inset-bottom))]" id="section-protos">
         <div class="page-header border-b border-bd mb-6 pb-4 md:mb-8 md:pb-6">
           <div class="text-xl font-extrabold tracking-[-.03em] text-tx mb-2 md:text-2xl">原型管理</div>
           <div class="text-sm font-medium text-tx-3">AxureRP / HTML 原型文件托管</div>
@@ -632,17 +663,18 @@ export function renderAdminPage() {
           <div class="min-w-[20px] flex-1"></div>
           <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" id="refreshAdminProtos"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.65 4.35A6 6 0 1 0 14 8"/><polyline points="13.5,1.5 13.5,4.5 10.5,4.5"/></svg>刷新</button>
         </div>
-        <div class="table-wrap overflow-x-auto rounded-md border border-bd bg-bg-3">
+        <div class="table-wrap hidden overflow-x-auto rounded-md border border-bd bg-bg-3 md:block">
           <table class="data-table w-full border-collapse text-sm [&_th]:whitespace-nowrap [&_th]:border-b [&_th]:border-bd-2 [&_th]:bg-bg-2 [&_th]:px-3 [&_th]:h-10 [&_th]:py-2 [&_th]:text-left [&_th]:text-2xs [&_th]:font-bold [&_th]:uppercase [&_th]:tracking-[.11em] [&_th]:text-tx-2 [&_td]:border-b [&_td]:border-bd [&_td]:px-3 [&_td]:py-2 [&_td]:align-middle [&_td]:text-tx [&_tr:last-child_td]:border-b-0 [&_tbody_tr:hover_td]:bg-bg-hover">
             <thead><tr><th>名称</th><th>作者</th><th>文件数</th><th>大小</th><th>密码</th><th>版本</th><th>访问</th><th>上传时间</th><th>更新时间</th><th></th></tr></thead>
             <tbody id="adminProtosBody"><tr><td colspan="10" class="text-center text-tx-3 p-6">加载中…</td></tr></tbody>
           </table>
         </div>
+        <div class="flex flex-col gap-2 md:hidden" id="adminProtosCards"></div>
         <div class="py-16 text-center text-md text-tx-3" id="adminProtosEmpty" style="display:none">${EMPTY_ILLUS}暂无原型</div>
       </div>
 
       <!-- ── Members ── -->
-      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block mob:px-5 md:px-6 md:pt-8 lg:px-8" id="section-members">
+      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block mob:px-5 md:px-6 md:pt-8 lg:px-8 max-md:pb-[calc(96px+env(safe-area-inset-bottom))]" id="section-members">
         <div class="page-header border-b border-bd mb-6 pb-4 md:mb-8 md:pb-6">
           <div class="text-xl font-extrabold tracking-[-.03em] text-tx mb-2 md:text-2xl">成员统计</div>
           <div class="text-sm font-medium text-tx-3">成员账号的详细上传与配额数据</div>
@@ -658,7 +690,7 @@ export function renderAdminPage() {
           <div class="min-w-[20px] flex-1"></div>
           <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" onclick="loadMemberStats()"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.65 4.35A6 6 0 1 0 14 8"/><polyline points="13.5,1.5 13.5,4.5 10.5,4.5"/></svg>刷新</button>
         </div>
-        <div class="table-wrap overflow-x-auto rounded-md border border-bd bg-bg-3">
+        <div class="table-wrap hidden overflow-x-auto rounded-md border border-bd bg-bg-3 md:block">
           <table class="data-table w-full border-collapse text-sm [&_th]:whitespace-nowrap [&_th]:border-b [&_th]:border-bd-2 [&_th]:bg-bg-2 [&_th]:px-3 [&_th]:h-10 [&_th]:py-2 [&_th]:text-left [&_th]:text-2xs [&_th]:font-bold [&_th]:uppercase [&_th]:tracking-[.11em] [&_th]:text-tx-2 [&_td]:border-b [&_td]:border-bd [&_td]:px-3 [&_td]:py-2 [&_td]:align-middle [&_td]:text-tx [&_tr:last-child_td]:border-b-0 [&_tbody_tr:hover_td]:bg-bg-hover">
             <thead><tr>
               <th class="cursor-pointer select-none hover:text-tx-2" onclick="memberSort('name')">用户名</th>
@@ -672,10 +704,11 @@ export function renderAdminPage() {
             <tbody id="memberTableBody"><tr><td colspan="7" class="text-center text-tx-3 p-8">加载中…</td></tr></tbody>
           </table>
         </div>
+        <div class="flex flex-col gap-2 md:hidden" id="memberCards"></div>
       </div>
 
       <!-- ── Audit Log ── -->
-      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block mob:px-5 md:px-6 md:pt-8 lg:px-8" id="section-audit">
+      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block mob:px-5 md:px-6 md:pt-8 lg:px-8 max-md:pb-[calc(96px+env(safe-area-inset-bottom))]" id="section-audit">
         <div class="page-header border-b border-bd mb-6 pb-4 md:mb-8 md:pb-6">
           <div class="text-xl font-extrabold tracking-[-.03em] text-tx mb-2 md:text-2xl">审计日志</div>
           <div class="text-sm font-medium text-tx-3">登录、删除、用户与配置变更等敏感操作记录（保留 92 天）</div>
@@ -705,7 +738,7 @@ export function renderAdminPage() {
         </div>
 
         <!-- 列表 -->
-        <div class="overflow-hidden rounded-md border border-bd bg-bg-3">
+        <div class="hidden overflow-hidden rounded-md border border-bd bg-bg-3 md:block">
           <div class="overflow-x-auto">
             <table class="w-full border-collapse text-left">
               <thead>
@@ -724,28 +757,30 @@ export function renderAdminPage() {
             </table>
           </div>
         </div>
+        <div class="flex flex-col gap-2 md:hidden" id="auditCards"></div>
 
         <div class="mt-3 text-xs text-tx-3" id="auditHint"></div>
       </div>
 
       <!-- ── Settings ── -->
-      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block mob:px-5 md:px-6 md:pt-8 lg:px-8" id="section-settings">
+      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block mob:px-5 md:px-6 md:pt-8 lg:px-8 max-md:pb-[calc(96px+env(safe-area-inset-bottom))]" id="section-settings">
         <div class="page-header border-b border-bd mb-6 pb-4 md:mb-8 md:pb-6">
           <div class="text-xl font-extrabold tracking-[-.03em] text-tx mb-2 md:text-2xl">系统设置</div>
           <div class="text-sm font-medium text-tx-3">上传限制与文件类型配置</div>
         </div>
         <div class="settings-card mb-4 rounded-md border border-bd bg-bg-3 p-5">
           <h3 class="mb-4 border-b border-bd pb-2 text-2xs font-bold uppercase tracking-[.12em] text-tx-3">上传限制</h3>
-          <div class="flex items-center gap-4 border-b border-bd py-3 last:border-b-0">
-            <div class="w-[200px] shrink-0 text-sm text-tx-2">单文件最大大小</div>
-            <div class="flex flex-1 items-center gap-2 [&_input[type=number]]:w-[140px] [&_input[type=number]]:rounded-sm [&_input[type=number]]:border [&_input[type=number]]:border-bd [&_input[type=number]]:bg-bg-2 [&_input[type=number]]:px-3 [&_input[type=number]]:py-2 [&_input[type=number]]:font-sans [&_input[type=number]]:text-sm [&_input[type=number]]:text-tx [&_input[type=number]]:outline-none [&_input[type=number]]:transition [&_input[type=number]]:focus:border-bd-focus [&_input[type=number]]:focus:shadow-[0_0_0_3px_var(--color-brand-ring)] [&_input[type=text]]:w-[140px] [&_input[type=text]]:rounded-sm [&_input[type=text]]:border [&_input[type=text]]:border-bd [&_input[type=text]]:bg-bg-2 [&_input[type=text]]:px-3 [&_input[type=text]]:py-2 [&_input[type=text]]:font-sans [&_input[type=text]]:text-sm [&_input[type=text]]:text-tx [&_input[type=text]]:outline-none [&_input[type=text]]:transition [&_input[type=text]]:focus:border-bd-focus [&_input[type=text]]:focus:shadow-[0_0_0_3px_var(--color-brand-ring)]">
+          <p class="mb-1 pt-2 text-xs leading-5 text-tx-3">单文件大小上限与允许的扩展名，保存后立即对前台与 API 上传生效。</p>
+          <div class="flex flex-wrap items-center gap-4 border-b border-bd py-3 last:border-b-0 max-md:flex-col max-md:items-start max-md:gap-2">
+            <div class="w-[200px] shrink-0 text-sm text-tx-2 max-md:w-auto max-md:text-xs max-md:font-semibold">单文件最大大小</div>
+            <div class="flex min-w-0 flex-1 items-center gap-2 max-md:w-full [&_input[type=number]]:w-[140px] [&_input[type=number]]:rounded-sm [&_input[type=number]]:border [&_input[type=number]]:border-bd [&_input[type=number]]:bg-bg-2 [&_input[type=number]]:px-3 [&_input[type=number]]:py-2 [&_input[type=number]]:font-sans [&_input[type=number]]:text-sm [&_input[type=number]]:text-tx [&_input[type=number]]:outline-none [&_input[type=number]]:transition [&_input[type=number]]:focus:border-bd-focus [&_input[type=number]]:focus:shadow-[0_0_0_3px_var(--color-brand-ring)] [&_input[type=text]]:w-[140px] [&_input[type=text]]:rounded-sm [&_input[type=text]]:border [&_input[type=text]]:border-bd [&_input[type=text]]:bg-bg-2 [&_input[type=text]]:px-3 [&_input[type=text]]:py-2 [&_input[type=text]]:font-sans [&_input[type=text]]:text-sm [&_input[type=text]]:text-tx [&_input[type=text]]:outline-none [&_input[type=text]]:transition [&_input[type=text]]:focus:border-bd-focus [&_input[type=text]]:focus:shadow-[0_0_0_3px_var(--color-brand-ring)]">
               <input type="number" id="cfgSize" min="1" max="100" step="1" value="10">
               <span class="text-sm text-tx-3">MB</span>
               <span class="text-xs text-tx-3">（当前：<span id="cfgSizeDisplay">—</span>）</span>
             </div>
           </div>
           <div class="flex items-center gap-4 border-b border-bd py-3 last:border-b-0 !flex-col !items-start !gap-2">
-            <div class="w-[200px] shrink-0 text-sm text-tx-2">允许的文件类型</div>
+            <div class="w-[200px] shrink-0 text-sm text-tx-2 max-md:w-auto max-md:text-xs max-md:font-semibold">允许的文件类型</div>
             <div class="flex flex-wrap gap-2" id="typesGrid"></div>
           </div>
           <div class="mt-4 flex justify-end">
@@ -754,15 +789,46 @@ export function renderAdminPage() {
         </div>
         <div class="settings-card mb-4 rounded-md border border-bd bg-bg-3 p-5">
           <h3 class="mb-4 border-b border-bd pb-2 text-2xs font-bold uppercase tracking-[.12em] text-tx-3">密钥管理</h3>
-          <div class="flex items-center gap-4 border-b border-bd py-3 last:border-b-0">
-            <div class="w-[200px] shrink-0 text-sm text-tx-2">管理员账号</div>
-            <div class="flex flex-1 items-center gap-2 [&_input[type=number]]:w-[140px] [&_input[type=number]]:rounded-sm [&_input[type=number]]:border [&_input[type=number]]:border-bd [&_input[type=number]]:bg-bg-2 [&_input[type=number]]:px-3 [&_input[type=number]]:py-2 [&_input[type=number]]:font-sans [&_input[type=number]]:text-sm [&_input[type=number]]:text-tx [&_input[type=number]]:outline-none [&_input[type=number]]:transition [&_input[type=number]]:focus:border-bd-focus [&_input[type=number]]:focus:shadow-[0_0_0_3px_var(--color-brand-ring)] [&_input[type=text]]:w-[140px] [&_input[type=text]]:rounded-sm [&_input[type=text]]:border [&_input[type=text]]:border-bd [&_input[type=text]]:bg-bg-2 [&_input[type=text]]:px-3 [&_input[type=text]]:py-2 [&_input[type=text]]:font-sans [&_input[type=text]]:text-sm [&_input[type=text]]:text-tx [&_input[type=text]]:outline-none [&_input[type=text]]:transition [&_input[type=text]]:focus:border-bd-focus [&_input[type=text]]:focus:shadow-[0_0_0_3px_var(--color-brand-ring)] font-mono text-sm text-green" id="cfgAdminUser">—</div>
+          <p class="mb-1 pt-2 text-xs leading-5 text-tx-3">管理员账号来自 Worker 环境变量；密钥只能通过 wrangler 命令行写入，不在此处展示明文。</p>
+          <div class="flex flex-wrap items-center gap-4 border-b border-bd py-3 last:border-b-0 max-md:flex-col max-md:items-start max-md:gap-2">
+            <div class="w-[200px] shrink-0 text-sm text-tx-2 max-md:w-auto max-md:text-xs max-md:font-semibold">管理员账号</div>
+            <div class="flex min-w-0 flex-1 items-center gap-2 max-md:w-full [&_input[type=number]]:w-[140px] [&_input[type=number]]:rounded-sm [&_input[type=number]]:border [&_input[type=number]]:border-bd [&_input[type=number]]:bg-bg-2 [&_input[type=number]]:px-3 [&_input[type=number]]:py-2 [&_input[type=number]]:font-sans [&_input[type=number]]:text-sm [&_input[type=number]]:text-tx [&_input[type=number]]:outline-none [&_input[type=number]]:transition [&_input[type=number]]:focus:border-bd-focus [&_input[type=number]]:focus:shadow-[0_0_0_3px_var(--color-brand-ring)] [&_input[type=text]]:w-[140px] [&_input[type=text]]:rounded-sm [&_input[type=text]]:border [&_input[type=text]]:border-bd [&_input[type=text]]:bg-bg-2 [&_input[type=text]]:px-3 [&_input[type=text]]:py-2 [&_input[type=text]]:font-sans [&_input[type=text]]:text-sm [&_input[type=text]]:text-tx [&_input[type=text]]:outline-none [&_input[type=text]]:transition [&_input[type=text]]:focus:border-bd-focus [&_input[type=text]]:focus:shadow-[0_0_0_3px_var(--color-brand-ring)] font-mono text-sm text-green" id="cfgAdminUser">—</div>
           </div>
           <div class="flex items-center gap-4 border-b border-bd py-3 last:border-b-0 !flex-col !items-start !gap-2">
-            <div class="w-[200px] shrink-0 text-sm text-tx-2">更新密钥（终端执行）</div>
+            <div class="w-[200px] shrink-0 text-sm text-tx-2 max-md:w-auto max-md:text-xs max-md:font-semibold">更新密钥（终端执行）</div>
             <div class="font-mono text-sm text-tx-3 leading-[2.1] bg-bg-2 px-3 py-2 rounded-sm border border-bd">
               npx wrangler secret put ADMIN_PASSWORD<br>
               npx wrangler secret put TOKEN_SECRET
+            </div>
+          </div>
+        </div>
+        <div class="settings-card mb-4 rounded-md border border-bd bg-bg-3 p-5">
+          <h3 class="mb-1 border-b border-bd pb-2 text-2xs font-bold uppercase tracking-[.12em] text-tx-3">Agent 与 API</h3>
+          <p class="mb-1 pt-2 text-xs leading-5 text-tx-3">非交互式上传 CLI 脚本地址与 API 基址，配合用户管理里下发的 API Token 使用。</p>
+          <div class="flex flex-wrap items-center gap-4 border-b border-bd py-3 last:border-b-0 max-md:flex-col max-md:items-start max-md:gap-2">
+            <div class="w-[200px] shrink-0 text-sm text-tx-2 max-md:w-auto max-md:text-xs max-md:font-semibold">Agent 脚本</div>
+            <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+              <code class="min-w-0 truncate rounded-sm border border-bd bg-bg-2 px-3 py-2 font-mono text-xs text-tx-2">/scripts/onimg-agent.py</code>
+              <a class="inline-flex min-h-11 items-center justify-center rounded-sm border border-bd bg-bg-4 px-3 text-sm font-semibold text-tx-2 no-underline md:min-h-8" href="/scripts/onimg-agent.py" download>下载</a>
+              <button class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-sm border border-bd bg-bg-4 px-3 text-sm font-semibold text-tx-2 md:min-h-8" onclick="copyText(location.origin + '/scripts/onimg-agent.py')">复制地址</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-4 border-b border-bd py-3 last:border-b-0 max-md:flex-col max-md:items-start max-md:gap-2">
+            <div class="w-[200px] shrink-0 text-sm text-tx-2 max-md:w-auto max-md:text-xs max-md:font-semibold">API 基址</div>
+            <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+              <code class="min-w-0 truncate rounded-sm border border-bd bg-bg-2 px-3 py-2 font-mono text-xs text-tx-2" id="cfgApiBase">—</code>
+              <button class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-sm border border-bd bg-bg-4 px-3 text-sm font-semibold text-tx-2 md:min-h-8" onclick="copyText(location.origin)">复制地址</button>
+            </div>
+          </div>
+        </div>
+        <div class="settings-card mb-4 rounded-md border border-bd bg-bg-3 p-5">
+          <h3 class="mb-1 border-b border-bd pb-2 text-2xs font-bold uppercase tracking-[.12em] text-tx-3">新建用户</h3>
+          <p class="mb-1 pt-2 text-xs leading-5 text-tx-3">创建成员账号并指定上传权限、配额与 API Token 有效期。</p>
+          <div class="flex flex-wrap items-center gap-4 py-3 max-md:flex-col max-md:items-start max-md:gap-2">
+            <div class="w-[200px] shrink-0 text-sm text-tx-2 max-md:w-auto max-md:text-xs max-md:font-semibold">成员账号</div>
+            <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+              <button class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-sm border border-transparent bg-accent px-4 text-sm font-semibold text-tx-inv md:min-h-8" id="settingsNewUserBtn">新建用户</button>
+              <span class="text-xs text-tx-3">在「用户管理」中创建，创建后可直接分配页面与图片。</span>
             </div>
           </div>
         </div>
@@ -770,11 +836,35 @@ export function renderAdminPage() {
 
     </div>
   </div>
+
+  <!-- 移动端底部 5 Tab（≥768 隐藏）。高 60 + 安全区，内容区底部留白在 section 上叠加。 -->
+  <nav class="mob-tabbar" id="mobTabBar" aria-label="主导航">
+    <button class="mob-tab tab active relative flex flex-1 flex-col items-center justify-center gap-1 overflow-hidden rounded-full border-none bg-transparent text-tx-3 transition active:scale-95 [&.active]:text-[color:var(--blue)]" aria-current="page" data-mob-tab="dashboard" type="button">
+      <svg class="h-5 w-5 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="1" width="6" height="6" rx="1.5"/><rect x="9" y="1" width="6" height="6" rx="1.5"/><rect x="1" y="9" width="6" height="6" rx="1.5"/><rect x="9" y="9" width="6" height="6" rx="1.5"/></svg>
+      概览
+    </button>
+    <button class="mob-tab tab relative flex flex-1 flex-col items-center justify-center gap-1 overflow-hidden rounded-full border-none bg-transparent text-tx-3 transition active:scale-95 [&.active]:text-[color:var(--blue)]" data-mob-tab="images" type="button">
+      <svg class="h-5 w-5 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="1" width="14" height="14" rx="2.5"/><circle cx="5.5" cy="5.5" r="1.5"/><polyline points="1,12 5,8 8,11 11,8 15,12"/></svg>
+      图库
+    </button>
+    <button class="mob-tab tab relative flex flex-1 flex-col items-center justify-center gap-1 overflow-hidden rounded-full border-none bg-transparent text-tx-3 transition active:scale-95 [&.active]:text-[color:var(--blue)]" data-mob-tab="pages" type="button">
+      <svg class="h-5 w-5 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 1h7l4 4v10H3V1z"/><polyline points="10,1 10,5 14,5"/><line x1="4" y1="8" x2="12" y2="8"/><line x1="4" y1="11" x2="9" y2="11"/></svg>
+      页面
+    </button>
+    <button class="mob-tab tab relative flex flex-1 flex-col items-center justify-center gap-1 overflow-hidden rounded-full border-none bg-transparent text-tx-3 transition active:scale-95 [&.active]:text-[color:var(--blue)]" data-mob-tab="protos" type="button">
+      <svg class="h-5 w-5 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2h12v5l-8 8H2V2z"/><line x1="5" y1="2" x2="5" y2="5"/><line x1="8" y1="2" x2="8" y2="4"/><line x1="11" y1="2" x2="11" y2="5"/></svg>
+      原型
+    </button>
+    <button class="mob-tab tab relative flex flex-1 flex-col items-center justify-center gap-1 overflow-hidden rounded-full border-none bg-transparent text-tx-3 transition active:scale-95 [&.active]:text-[color:var(--blue)]" data-mob-tab="more" type="button">
+      <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>
+      更多
+    </button>
+  </nav>
 </div>
 
 <!-- Create / Edit User Modal -->
 <div class="fixed inset-0 z-50 hidden items-end justify-center bg-overlay p-0 backdrop-blur-[8px] md:items-center md:p-6 [&.show]:flex" id="userModal">
-  <div class="flex max-h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-xl rounded-b-none border-0 border-bd-2 bg-bg-4 shadow md:max-h-[90vh] md:max-w-[520px] md:rounded-lg md:border">
+  <div class="flex max-h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-[24px] rounded-b-none border-0 border-bd-2 bg-bg-4 shadow md:max-h-[90vh] md:max-w-[520px] md:rounded-lg md:border">
     <div class="flex shrink-0 items-center border-b border-bd px-5 py-4">
       <h3 id="userModalTitle">新建用户</h3>
       <button class="flex h-8 w-8 items-center justify-center rounded-sm border border-bd bg-bg-5 font-sans text-md text-tx-2 transition hover:border-bd-2 hover:text-tx" id="userModalClose"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg></button>
@@ -824,7 +914,7 @@ export function renderAdminPage() {
 
 <!-- Admin Page Editor Modal -->
 <div class="fixed inset-0 z-50 hidden items-end justify-center bg-overlay p-0 backdrop-blur-[8px] md:items-center md:p-6 [&.show]:flex" id="adminPageModal">
-  <div class="flex h-[100dvh] max-h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-xl rounded-b-none border-0 border-bd-2 bg-bg-4 shadow md:h-[min(92dvh,900px)] md:max-h-[calc(100dvh-3rem)] md:max-w-[960px] md:rounded-lg md:border">
+  <div class="flex h-[100dvh] max-h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-[24px] rounded-b-none border-0 border-bd-2 bg-bg-4 shadow md:h-[min(92dvh,900px)] md:max-h-[calc(100dvh-3rem)] md:max-w-[960px] md:rounded-lg md:border">
     <div class="flex shrink-0 items-center border-b border-bd px-5 py-4">
       <h3 class="flex-1 text-lg font-semibold text-tx">页面编辑</h3>
       <button class="flex h-8 w-8 items-center justify-center rounded-sm border border-bd bg-bg-5 font-sans text-md text-tx-2 transition hover:border-bd-2 hover:text-tx" id="apmClose"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg></button>
@@ -867,7 +957,7 @@ export function renderAdminPage() {
 
 <!-- Page Stats Modal -->
 <div class="fixed inset-0 z-50 hidden items-end justify-center bg-overlay p-0 backdrop-blur-[8px] md:items-center md:p-6 [&.show]:flex" id="adminPageBulkMoveModal">
-  <div class="flex max-h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-xl rounded-b-none border-0 border-bd-2 bg-bg-4 shadow md:max-h-[90vh] md:max-w-[520px] md:rounded-lg md:border">
+  <div class="flex max-h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-[24px] rounded-b-none border-0 border-bd-2 bg-bg-4 shadow md:max-h-[90vh] md:max-w-[520px] md:rounded-lg md:border">
     <div class="flex shrink-0 items-center border-b border-bd px-5 py-4"><h3 class="flex-1 text-lg font-semibold text-tx">批量移动页面</h3><button class="flex h-8 w-8 items-center justify-center rounded-sm border border-bd bg-bg-5 font-sans text-md text-tx-2 transition hover:border-bd-2 hover:text-tx" id="apgMoveClose"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg></button></div>
     <div class="modal-body flex-1 overflow-y-auto px-5 py-4">
       <div class="flex flex-col gap-1 mb-4"><label class="text-2xs font-bold uppercase tracking-[.1em] text-tx-3">目标项目</label><select class="w-full rounded-sm border border-bd bg-bg-2 px-3 py-2 font-sans text-sm text-tx outline-none transition focus:border-bd-focus focus:shadow-[var(--focus-ring)]" id="apgMoveProject"><option value="">-- 无 --</option></select></div>
@@ -883,7 +973,7 @@ export function renderAdminPage() {
 
 <!-- New/Edit Group Modal -->
 <div class="fixed inset-0 z-50 hidden items-end justify-center bg-overlay p-0 backdrop-blur-[8px] md:items-center md:p-6 [&.show]:flex" id="adminNewGroupModal">
-  <div class="flex max-h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-xl rounded-b-none border-0 border-bd-2 bg-bg-4 shadow md:max-h-[90vh] md:max-w-[520px] md:rounded-lg md:border">
+  <div class="flex max-h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-[24px] rounded-b-none border-0 border-bd-2 bg-bg-4 shadow md:max-h-[90vh] md:max-w-[520px] md:rounded-lg md:border">
     <div class="flex shrink-0 items-center border-b border-bd px-5 py-4"><h3 class="flex-1 text-lg font-semibold text-tx" id="apgGrpModalTitle">新建分组</h3><button class="flex h-8 w-8 items-center justify-center rounded-sm border border-bd bg-bg-5 font-sans text-md text-tx-2 transition hover:border-bd-2 hover:text-tx" id="apgNewGrpClose"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg></button></div>
     <div class="modal-body flex-1 overflow-y-auto px-5 py-4">
       <div class="flex flex-col gap-1 mb-4"><label class="text-2xs font-bold uppercase tracking-[.1em] text-tx-3">所属项目 <span class="text-tx-3 font-normal">（可选）</span></label><select class="w-full rounded-sm border border-bd bg-bg-2 px-3 py-2 font-sans text-sm text-tx outline-none transition focus:border-bd-focus focus:shadow-[var(--focus-ring)]" id="apgNewGrpProject"><option value="">-- 独立分组 --</option></select></div>
@@ -898,7 +988,7 @@ export function renderAdminPage() {
 
 <!-- New/Edit Project Modal -->
 <div class="fixed inset-0 z-50 hidden items-end justify-center bg-overlay p-0 backdrop-blur-[8px] md:items-center md:p-6 [&.show]:flex" id="adminProjectModal">
-  <div class="flex max-h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-xl rounded-b-none border-0 border-bd-2 bg-bg-4 shadow md:max-h-[90vh] md:max-w-[520px] md:rounded-lg md:border">
+  <div class="flex max-h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-[24px] rounded-b-none border-0 border-bd-2 bg-bg-4 shadow md:max-h-[90vh] md:max-w-[520px] md:rounded-lg md:border">
     <div class="flex shrink-0 items-center border-b border-bd px-5 py-4"><h3 class="flex-1 text-lg font-semibold text-tx" id="apjModalTitle">新建项目</h3><button class="flex h-8 w-8 items-center justify-center rounded-sm border border-bd bg-bg-5 font-sans text-md text-tx-2 transition hover:border-bd-2 hover:text-tx" id="apjModalClose"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg></button></div>
     <div class="modal-body flex-1 overflow-y-auto px-5 py-4">
       <div class="flex flex-col gap-1 mb-4"><label class="text-2xs font-bold uppercase tracking-[.1em] text-tx-3">项目名称</label><input class="w-full rounded-sm border border-bd bg-bg-2 px-3 py-2 font-sans text-sm text-tx outline-none transition focus:border-bd-focus focus:shadow-[var(--focus-ring)]" type="text" id="apjName" placeholder="项目名称" maxlength="64"></div>
@@ -912,7 +1002,7 @@ export function renderAdminPage() {
 
 <!-- Import Markdown / HTML Modal -->
 <div class="fixed inset-0 z-50 hidden items-end justify-center bg-overlay p-0 backdrop-blur-[8px] md:items-center md:p-6 [&.show]:flex" id="adminImportModal">
-  <div class="flex max-h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-xl rounded-b-none border-0 border-bd-2 bg-bg-4 shadow md:max-h-[90vh] md:max-w-[540px] md:rounded-lg md:border">
+  <div class="flex max-h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-[24px] rounded-b-none border-0 border-bd-2 bg-bg-4 shadow md:max-h-[90vh] md:max-w-[540px] md:rounded-lg md:border">
     <div class="flex shrink-0 items-center border-b border-bd px-5 py-4"><h3 class="flex-1 text-lg font-semibold text-tx">导入页面</h3><button class="flex h-8 w-8 items-center justify-center rounded-sm border border-bd bg-bg-5 font-sans text-md text-tx-2 transition hover:border-bd-2 hover:text-tx" id="aimClose"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg></button></div>
     <div class="modal-body flex-1 overflow-y-auto px-5 py-4">
       <div class="text-tx-3 transition hover:text-tx p-7 text-center border-2 border-dashed border-bd-2 rounded-md cursor-pointer" id="aimDropZone">
@@ -939,7 +1029,7 @@ export function renderAdminPage() {
 
 <!-- Page Stats Modal -->
 <div class="fixed inset-0 z-50 hidden items-end justify-center bg-overlay p-0 backdrop-blur-[8px] md:items-center md:p-6 [&.show]:flex" id="pageStatsModal">
-  <div class="modal stats-modal flex max-h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-xl rounded-b-none border-0 border-bd-2 bg-bg-4 shadow md:max-h-[90vh] md:max-w-[680px] md:rounded-lg md:border">
+  <div class="modal stats-modal flex max-h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-[24px] rounded-b-none border-0 border-bd-2 bg-bg-4 shadow md:max-h-[90vh] md:max-w-[680px] md:rounded-lg md:border">
     <div class="flex shrink-0 items-center border-b border-bd px-5 py-4">
       <h3 class="flex-1 text-lg font-semibold text-tx">页面统计 <span class="text-xs text-tx-3 font-normal" id="psmTitle"></span></h3>
       <button class="flex h-8 w-8 items-center justify-center rounded-sm border border-bd bg-bg-5 font-sans text-md text-tx-2 transition hover:border-bd-2 hover:text-tx" id="psmClose"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg></button>
@@ -957,10 +1047,11 @@ export function renderAdminPage() {
       </div>
       <div class="access-log mt-4">
         <h4 class="mb-2 text-2xs font-bold uppercase tracking-[.09em] text-tx-2">最近访问记录</h4>
-        <table class="log-table w-full border-collapse text-sm mt-1 [&_th]:text-left [&_th]:px-3 [&_th]:h-10 [&_th]:py-2 [&_th]:text-tx-3 [&_th]:font-semibold [&_th]:border-b [&_th]:border-bd [&_th]:uppercase [&_th]:tracking-[.06em] [&_th]:text-2xs [&_td]:px-3 [&_td]:py-2 [&_td]:border-b [&_td]:border-bd [&_td]:text-tx-2 [&_td]:font-mono [&_td]:text-xs">
+        <table class="hidden md:table log-table w-full border-collapse text-sm mt-1 [&_th]:text-left [&_th]:px-3 [&_th]:h-10 [&_th]:py-2 [&_th]:text-tx-3 [&_th]:font-semibold [&_th]:border-b [&_th]:border-bd [&_th]:uppercase [&_th]:tracking-[.06em] [&_th]:text-2xs [&_td]:px-3 [&_td]:py-2 [&_td]:border-b [&_td]:border-bd [&_td]:text-tx-2 [&_td]:font-mono [&_td]:text-xs">
           <thead><tr><th>时间</th><th>IP</th><th>国家</th><th>城市</th><th>ISP</th></tr></thead>
           <tbody id="psmLogBody"></tbody>
         </table>
+        <div class="flex flex-col gap-2 md:hidden" id="psmLogCards"></div>
       </div>
     </div>
   </div>
@@ -968,7 +1059,7 @@ export function renderAdminPage() {
 
 <!-- Image Stats Modal -->
 <div class="fixed inset-0 z-50 hidden items-end justify-center bg-overlay p-0 backdrop-blur-[8px] md:items-center md:p-6 [&.show]:flex" id="statsModal">
-  <div class="modal stats-modal flex max-h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-xl rounded-b-none border-0 border-bd-2 bg-bg-4 shadow md:max-h-[90vh] md:max-w-[680px] md:rounded-lg md:border">
+  <div class="modal stats-modal flex max-h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-[24px] rounded-b-none border-0 border-bd-2 bg-bg-4 shadow md:max-h-[90vh] md:max-w-[680px] md:rounded-lg md:border">
     <div class="flex shrink-0 items-center border-b border-bd px-5 py-4">
       <h3 class="flex-1 text-lg font-semibold text-tx">访问统计 <span class="text-xs text-tx-3 font-normal" id="statsModalKey"></span></h3>
       <button class="flex h-8 w-8 items-center justify-center rounded-sm border border-bd bg-bg-5 font-sans text-md text-tx-2 transition hover:border-bd-2 hover:text-tx" id="statsModalClose"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg></button>
@@ -982,10 +1073,11 @@ export function renderAdminPage() {
       <div class="country-bars"><h4 class="mb-2 text-2xs font-bold uppercase tracking-[.09em] text-tx-2">国家 / 地区分布</h4><div id="countryBars"></div></div>
       <div class="access-log mt-4">
         <h4 class="mb-2 text-2xs font-bold uppercase tracking-[.09em] text-tx-2">最近访问记录</h4>
-        <table class="log-table w-full border-collapse text-sm mt-1 [&_th]:text-left [&_th]:px-3 [&_th]:h-10 [&_th]:py-2 [&_th]:text-tx-3 [&_th]:font-semibold [&_th]:border-b [&_th]:border-bd [&_th]:uppercase [&_th]:tracking-[.06em] [&_th]:text-2xs [&_td]:px-3 [&_td]:py-2 [&_td]:border-b [&_td]:border-bd [&_td]:text-tx-2 [&_td]:font-mono [&_td]:text-xs">
+        <table class="hidden md:table log-table w-full border-collapse text-sm mt-1 [&_th]:text-left [&_th]:px-3 [&_th]:h-10 [&_th]:py-2 [&_th]:text-tx-3 [&_th]:font-semibold [&_th]:border-b [&_th]:border-bd [&_th]:uppercase [&_th]:tracking-[.06em] [&_th]:text-2xs [&_td]:px-3 [&_td]:py-2 [&_td]:border-b [&_td]:border-bd [&_td]:text-tx-2 [&_td]:font-mono [&_td]:text-xs">
           <thead><tr><th>时间</th><th>IP</th><th>国家</th><th>城市</th><th>ISP</th></tr></thead>
           <tbody id="accessLogBody"></tbody>
         </table>
+        <div class="flex flex-col gap-2 md:hidden" id="accessLogCards"></div>
       </div>
     </div>
   </div>
@@ -1015,7 +1107,7 @@ export function renderAdminPage() {
 
 <!-- Admin Tag Editor（管理端标签编辑：补齐与用户端的能力差异） -->
 <div class="fixed inset-0 z-50 hidden items-end justify-center bg-overlay p-0 backdrop-blur-[8px] md:items-center md:p-6 [&.show]:flex" id="adminTagModal">
-  <div class="flex max-h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-xl rounded-b-none border-0 border-bd-2 bg-bg-4 shadow md:max-h-[90vh] md:max-w-[420px] md:rounded-lg md:border">
+  <div class="flex max-h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-[24px] rounded-b-none border-0 border-bd-2 bg-bg-4 shadow md:max-h-[90vh] md:max-w-[420px] md:rounded-lg md:border">
     <div class="flex shrink-0 items-center border-b border-bd px-5 py-4">
       <h3 class="flex-1 truncate text-lg font-bold tracking-[-.01em] text-tx">编辑标签 <span class="font-mono text-xs font-normal text-tx-3" id="adminTagTarget"></span></h3>
       <button class="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-bd bg-bg-5 font-sans text-md text-tx-2 transition hover:border-bd-focus hover:text-tx" id="adminTagModalClose"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg></button>
@@ -1039,7 +1131,7 @@ export function renderAdminPage() {
 
 <!-- Proto Stats Modal -->
 <div class="fixed inset-0 z-50 hidden items-end justify-center bg-overlay p-0 backdrop-blur-[8px] md:items-center md:p-6 [&.show]:flex" id="protoStatsModal">
-  <div class="modal stats-modal flex max-h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-xl rounded-b-none border-0 border-bd-2 bg-bg-4 shadow md:max-h-[90vh] md:max-w-[680px] md:rounded-lg md:border">
+  <div class="modal stats-modal flex max-h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-[24px] rounded-b-none border-0 border-bd-2 bg-bg-4 shadow md:max-h-[90vh] md:max-w-[680px] md:rounded-lg md:border">
     <div class="flex shrink-0 items-center border-b border-bd px-5 py-4">
       <h3 class="flex-1 text-lg font-semibold text-tx">原型统计 <span class="text-xs text-tx-3 font-normal" id="prsTitle"></span></h3>
       <button class="flex h-8 w-8 items-center justify-center rounded-sm border border-bd bg-bg-5 font-sans text-md text-tx-2 transition hover:border-bd-2 hover:text-tx" id="prsClose"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg></button>
@@ -1053,10 +1145,11 @@ export function renderAdminPage() {
       <div class="country-bars"><h4 class="mb-2 text-2xs font-bold uppercase tracking-[.09em] text-tx-2">国家 / 地区分布</h4><div id="prsCountryBars"></div></div>
       <div class="access-log mt-4">
         <h4 class="mb-2 text-2xs font-bold uppercase tracking-[.09em] text-tx-2">最近访问记录</h4>
-        <table class="log-table w-full border-collapse text-sm mt-1 [&_th]:text-left [&_th]:px-3 [&_th]:h-10 [&_th]:py-2 [&_th]:text-tx-3 [&_th]:font-semibold [&_th]:border-b [&_th]:border-bd [&_th]:uppercase [&_th]:tracking-[.06em] [&_th]:text-2xs [&_td]:px-3 [&_td]:py-2 [&_td]:border-b [&_td]:border-bd [&_td]:text-tx-2 [&_td]:font-mono [&_td]:text-xs">
+        <table class="hidden md:table log-table w-full border-collapse text-sm mt-1 [&_th]:text-left [&_th]:px-3 [&_th]:h-10 [&_th]:py-2 [&_th]:text-tx-3 [&_th]:font-semibold [&_th]:border-b [&_th]:border-bd [&_th]:uppercase [&_th]:tracking-[.06em] [&_th]:text-2xs [&_td]:px-3 [&_td]:py-2 [&_td]:border-b [&_td]:border-bd [&_td]:text-tx-2 [&_td]:font-mono [&_td]:text-xs">
           <thead><tr><th>时间</th><th>IP</th><th>国家</th></tr></thead>
           <tbody id="prsLogBody"></tbody>
         </table>
+        <div class="flex flex-col gap-2 md:hidden" id="prsLogCards"></div>
       </div>
     </div>
   </div>
@@ -1064,7 +1157,7 @@ export function renderAdminPage() {
 
 <!-- Proto Version History & Diff Modal -->
 <div class="fixed inset-0 z-50 hidden items-end justify-center bg-overlay p-0 backdrop-blur-[8px] md:items-center md:p-6 [&.show]:flex" id="protoVersionModal">
-  <div class="flex h-[100dvh] max-h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-xl rounded-b-none border-0 border-bd-2 bg-bg-4 shadow md:h-[85vh] md:max-h-[85vh] md:max-w-[860px] md:rounded-lg md:border">
+  <div class="flex h-[100dvh] max-h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-[24px] rounded-b-none border-0 border-bd-2 bg-bg-4 shadow md:h-[85vh] md:max-h-[85vh] md:max-w-[860px] md:rounded-lg md:border">
     <div class="flex shrink-0 items-center border-b border-bd px-5 py-4">
       <h3 class="flex-1 text-lg font-semibold text-tx">版本历史 <span class="text-xs text-tx-3 font-normal" id="pvmTitle"></span></h3>
       <button class="flex h-8 w-8 items-center justify-center rounded-sm border border-bd bg-bg-5 font-sans text-md text-tx-2 transition hover:border-bd-2 hover:text-tx" id="pvmClose"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg></button>
@@ -1087,6 +1180,17 @@ export function renderAdminPage() {
         </div>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- 移动端动作 / 导航 Sheet（底部上滑）：卡片「⋯」与「更多」Tab 共用 -->
+<div class="fixed inset-0 z-50 hidden items-end justify-center bg-overlay p-0 backdrop-blur-[8px] [&.show]:flex" id="mobSheet" onclick="if(event.target===this)mobSheetClose()">
+  <div class="flex max-h-[92dvh] w-full max-w-full flex-col overflow-hidden rounded-t-xl border-0 border-bd-2 bg-bg-4 shadow md:max-w-[420px] md:rounded-lg md:border">
+    <div class="flex shrink-0 items-center gap-2 border-b border-bd px-4 py-3">
+      <h3 class="min-w-0 flex-1 truncate text-md font-semibold text-tx" id="mobSheetTitle"></h3>
+      <button class="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm border border-bd bg-bg-5 text-tx-2 transition hover:border-bd-2 hover:text-tx" id="mobSheetClose" aria-label="关闭"><svg class="h-5 w-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg></button>
+    </div>
+    <div class="min-w-0 flex-1 overflow-y-auto overscroll-contain px-2 pt-2 pb-[calc(16px+env(safe-area-inset-bottom))]" id="mobSheetList"></div>
   </div>
 </div>
 
@@ -1326,17 +1430,27 @@ export function renderAdminPage() {
     localStorage.removeItem(TOKEN_KEY); adminToken = null; showLogin();
   });
 
-  // Nav
+  // Nav（<768 是抽屉：开时锁滚动、点遮罩/Esc 关）
   const sidebarEl = document.querySelector('aside');
   const sidebarMask = document.getElementById('sidebarMask');
-  document.getElementById('sidebarToggle').addEventListener('click', () => {
-    sidebarEl.classList.toggle('open');
-    sidebarMask.classList.toggle('show');
-  });
-  sidebarMask.addEventListener('click', () => {
+  function openSidebar() {
+    if (sidebarEl.classList.contains('open')) return;
+    sidebarEl.classList.add('open');
+    sidebarMask.classList.add('show');
+    lockScroll();
+  }
+  function closeSidebar() {
+    if (!sidebarEl.classList.contains('open')) return;
     sidebarEl.classList.remove('open');
     sidebarMask.classList.remove('show');
-  });
+    unlockScroll();
+  }
+  function toggleSidebar() {
+    if (sidebarEl.classList.contains('open')) closeSidebar(); else openSidebar();
+  }
+  window.mobCloseSidebar = closeSidebar;
+  document.getElementById('sidebarToggle').addEventListener('click', toggleSidebar);
+  sidebarMask.addEventListener('click', closeSidebar);
 
   // ── Theme switch（跟随系统 / 浅色 / 暗色，三端共用 localStorage key）──
   (function initThemeSwitch() {
@@ -1359,13 +1473,13 @@ export function renderAdminPage() {
   document.querySelectorAll('.nav-item[data-section]').forEach(btn => {
     btn.addEventListener('click', () => {
       switchSection(btn.dataset.section);
-      sidebarEl.classList.remove('open');
-      sidebarMask.classList.remove('show');
+      closeSidebar();
     });
   });
   function switchSection(name) {
     document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.section === name));
     document.querySelectorAll('.section').forEach(s => s.classList.toggle('active', s.id === 'section-' + name));
+    mobSyncTabs(name);
     if (name === 'images' && !allImages.length) loadGallery(true);
     if (name === 'trash') loadTrash();
     if (name === 'users') loadUsers();
@@ -1374,6 +1488,44 @@ export function renderAdminPage() {
     if (name === 'members') loadMemberStats();
     if (name === 'audit') loadAudit();
   }
+  // 底部 5 Tab 高亮：只有前 4 个是直达，其余 section 都归到「更多」
+  function mobSyncTabs(name) {
+    const map = { trash: 'more', users: 'more', members: 'more', audit: 'more', settings: 'more' };
+    const tab = map[name] || name;
+    document.querySelectorAll('.mob-tab[data-mob-tab]').forEach(b => {
+      const on = b.dataset.mobTab === tab;
+      b.classList.toggle('active', on);
+      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    mobShowTabBar();
+  }
+
+  // ── 底部胶囊底栏：滚动收起 / 显出（与前台 src/page.js 同一套阈值）────────────
+  // 向下累计 > 6px 收起，向上累计 > 6px 显出；scrollTop <= 24 常显。
+  const mobTabBarEl = document.getElementById('mobTabBar');
+  let mobTabAcc = 0, mobTabLastY = (typeof window !== 'undefined' && window.scrollY) || 0;
+  function mobShowTabBar() { mobTabAcc = 0; if (mobTabBarEl) mobTabBarEl.classList.remove('hide'); }
+  function mobHideTabBar() { if (mobTabBarEl) mobTabBarEl.classList.add('hide'); }
+  function mobOnScroll() {
+    const y = (typeof window !== 'undefined' && window.scrollY) || 0;
+    const dy = y - mobTabLastY;
+    mobTabLastY = y;
+    if (y <= 24) { mobShowTabBar(); return; }
+    if (Math.abs(dy) < 1) return;
+    mobTabAcc = dy > 0 ? Math.max(0, mobTabAcc) + dy : Math.min(0, mobTabAcc) + dy;
+    if (mobTabAcc > 6) mobHideTabBar();
+    else if (mobTabAcc < -6) mobShowTabBar();
+  }
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('scroll', mobOnScroll, { passive: true });
+  else if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('scroll', mobOnScroll, { passive: true });
+  document.getElementById('mobTabBar').addEventListener('click', (e) => {
+    const btn = e.target.closest('.mob-tab[data-mob-tab]');
+    if (!btn) return;
+    const tab = btn.dataset.mobTab;
+    if (tab === 'more') { mobOpenMore(); return; }
+    switchSection(tab);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  });
 
   // ── 审计日志 ────────────────────────────────────────────────────────────────
   // 后端 /admin/audit 早已存在，但后台一直没有入口（grep audit 命中 0 次）。
@@ -1397,26 +1549,51 @@ export function renderAdminPage() {
 
 
 
-  function auditRowHtml(e) {
-    const t = e.ts ? new Date(e.ts).toLocaleString('zh-CN', { hour12: false }) : '—';
+  // 审计行取值只算一次：桌面 tr 与移动时间线卡片共用
+  function auditModel(e) {
+    const d = e.ts ? new Date(e.ts) : null;
     const ok = (e.status ?? 'ok') === 'ok';
-    const badge = ok
-      ? '<span class="rounded-xs border border-green-r bg-green-g px-2 py-1 text-2xs font-semibold text-green">成功</span>'
-      : '<span class="rounded-xs border border-red-r bg-red-g px-2 py-px text-2xs font-semibold text-red">失败</span>';
+    return {
+      time: d ? d.toLocaleString('zh-CN', { hour12: false }) : '—',
+      day: d ? d.toLocaleDateString('zh-CN') : '—',
+      hm: d ? d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) : '',
+      label: auditLabel(e.action),
+      action: e.action || '',
+      actor: e.actor || '—',
+      target: e.target || '—',
+      ip: e.ip || '—',
+      ok: ok,
+      badge: ok
+        ? '<span class="rounded-xs border border-green-r bg-green-g px-2 py-1 text-2xs font-semibold text-green">成功</span>'
+        : '<span class="rounded-xs border border-red-r bg-red-g px-2 py-px text-2xs font-semibold text-red">失败</span>'
+    };
+  }
+  function auditRowHtml(e) {
+    const m = auditModel(e);
     return \`<tr class="border-b border-bd last:border-b-0 hover:bg-bg-4">
-      <td class="whitespace-nowrap px-4 py-2 font-mono text-sm text-tx-2">\${esc(t)}</td>
-      <td class="whitespace-nowrap px-4 py-2 text-sm text-tx">\${esc(auditLabel(e.action))}<span class="ml-2 font-mono text-2xs text-tx-3">\${esc(e.action || '')}</span></td>
-      <td class="whitespace-nowrap px-4 py-2 text-sm text-tx-2">\${esc(e.actor || '—')}</td>
-      <td class="max-w-[240px] truncate px-4 py-2 font-mono text-xs text-tx-3" title="\${escAttr(e.target || '')}">\${esc(e.target || '—')}</td>
-      <td class="whitespace-nowrap px-4 py-2">\${badge}</td>
-      <td class="whitespace-nowrap px-4 py-2 font-mono text-xs text-tx-3">\${esc(e.ip || '—')}</td>
+      <td class="whitespace-nowrap px-4 py-2 font-mono text-sm text-tx-2">\${esc(m.time)}</td>
+      <td class="whitespace-nowrap px-4 py-2 text-sm text-tx">\${esc(m.label)}<span class="ml-2 font-mono text-2xs text-tx-3">\${esc(m.action)}</span></td>
+      <td class="whitespace-nowrap px-4 py-2 text-sm text-tx-2">\${esc(m.actor)}</td>
+      <td class="max-w-[240px] truncate px-4 py-2 font-mono text-xs text-tx-3" title="\${escAttr(m.target)}">\${esc(m.target)}</td>
+      <td class="whitespace-nowrap px-4 py-2">\${m.badge}</td>
+      <td class="whitespace-nowrap px-4 py-2 font-mono text-xs text-tx-3">\${esc(m.ip)}</td>
     </tr>\`;
+  }
+  // 移动端：时间主线 + 「动作」标题 + 一行「操作者 · 对象 · IP」
+  function cardFromAudit(e) {
+    const m = auditModel(e);
+    return mobTimeCard({
+      time: '<span class="block">' + esc(m.day) + '</span><span class="block text-tx-2">' + esc(m.hm) + '</span>',
+      title: esc(m.label) + (m.ok ? '' : ' <span class="rounded-xs border border-red-r bg-red-g px-2 py-px text-2xs font-semibold text-red">失败</span>'),
+      meta: mobMetaJoin([esc(m.actor), esc(m.target), '<span class="font-mono">' + esc(m.ip) + '</span>'])
+    });
   }
 
   async function loadAudit() {
     const body = document.getElementById('auditBody');
     const days = document.getElementById('auditDays').value;
     body.innerHTML = '<tr><td colspan="6" class="p-8 text-center text-tx-3">加载中…</td></tr>';
+    document.getElementById('auditCards').innerHTML = cardEmpty('加载中…');
     try {
       const r = await adminFetch('/admin/audit?days=' + encodeURIComponent(days), { headers: authH() });
       if (!r.ok) {
@@ -1459,6 +1636,9 @@ export function renderAdminPage() {
     body.innerHTML = rows.length
       ? rows.map(auditRowHtml).join('')
       : '<tr><td colspan="6" class="p-8 text-center text-tx-3">没有符合条件的记录</td></tr>';
+    document.getElementById('auditCards').innerHTML = rows.length
+      ? rows.map(cardFromAudit).join('')
+      : cardEmpty('没有符合条件的记录');
   }
 
   document.getElementById('auditRefresh').addEventListener('click', loadAudit);
@@ -1626,39 +1806,54 @@ export function renderAdminPage() {
     document.getElementById('dashProtoCount').textContent = prWithViews  || protos.length;
 
     // ── 图片 Tab ──
-    const TYPE_IMG = \`<span class="text-2xs font-semibold px-2 py-1 rounded-xs bg-green-g text-green border border-green-r">图片</span>\`;
+    const TYPE_IMG = '<span class="text-2xs font-semibold px-2 py-1 rounded-xs bg-green-g text-green border border-green-r">图片</span>';
     const sortedImg = Object.entries(stats).sort((a,b) => (b[1].count??0)-(a[1].count??0)).slice(0,10);
+    // 取值只算一次：桌面行与移动卡片都吃 imgModel
+    const imgModel = (k, s) => ({ key: k, count: (s.count??0).toLocaleString(), last: s.lastAccess ? timeAgo(s.lastAccess) : '—' });
     document.getElementById('topImagesBody').innerHTML = sortedImg.length
-      ? sortedImg.map(([k,s]) => \`<tr>
-          <td><img class="h-8 w-8 cursor-pointer rounded-xs border border-bd-2 object-cover" src="\${origin}/\${k}" loading="lazy" onclick="openLightbox('\${k}')"></td>
-          <td class="font-mono text-sm text-tx-3"><div class="truncate" title="\${escAttr(k)}">\${esc(k)}</div></td>
-          <td>\${TYPE_IMG}</td>
-          <td class="font-mono text-sm font-bold text-tx">\${(s.count??0).toLocaleString()}</td>
-          <td class="text-sm text-tx-2">\${s.lastAccess ? timeAgo(s.lastAccess) : '—'}</td>
-          <td><button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx !px-2 !py-1 !text-xs" onclick="openStatsModal(\${jsStr(k)})">详情</button></td>
-        </tr>\`).join('')
+      ? sortedImg.map(([k,s]) => {
+          const m = imgModel(k, s);
+          return '<tr>'
+            + '<td><img class="h-8 w-8 cursor-pointer rounded-xs border border-bd-2 object-cover" src="' + origin + '/' + k + '" loading="lazy" onclick="openLightbox(' + jsStr(k) + ')"></td>'
+            + '<td class="font-mono text-sm text-tx-3"><div class="truncate" title="' + escAttr(k) + '">' + esc(k) + '</div></td>'
+            + '<td>' + TYPE_IMG + '</td>'
+            + '<td class="font-mono text-sm font-bold text-tx">' + m.count + '</td>'
+            + '<td class="text-sm text-tx-2">' + m.last + '</td>'
+            + '<td><button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx !px-2 !py-1 !text-xs" onclick="openStatsModal(' + jsStr(k) + ')">详情</button></td>'
+            + '</tr>';
+        }).join('')
       : '<tr><td colspan="6" class="text-center text-tx-3 p-8">暂无访问记录</td></tr>';
+    document.getElementById('topImagesCards').innerHTML = sortedImg.length
+      ? sortedImg.map(([k,s]) => cardFromHomeImg(imgModel(k, s), TYPE_IMG, origin)).join('')
+      : cardEmpty('暂无访问记录');
 
     // ── 页面 Tab ──
-    const TYPE_PG = \`<span class="text-2xs font-semibold px-2 py-px rounded bg-amber-g text-amber border border-amber-r">页面</span>\`;
+    const TYPE_PG = '<span class="text-2xs font-semibold px-2 py-px rounded bg-amber-g text-amber border border-amber-r">页面</span>';
     const pageMap = {};
     pages.forEach(p => pageMap[p.slug] = { title: p.title || p.slug, type: p.type || 'markdown' });
     const sortedPg = Object.entries(pgStats).sort((a,b) => (b[1].count??0)-(a[1].count??0)).slice(0,10);
+    const pgModel = (slug, s) => {
+      const pm = pageMap[slug] || { title: slug, type: '' };
+      return { slug: slug, title: pm.title, count: (s.count??0).toLocaleString(), last: s.lastAccess ? timeAgo(s.lastAccess) : '—' };
+    };
     document.getElementById('topPagesBody').innerHTML = sortedPg.length
       ? sortedPg.map(([slug,s]) => {
-          const pm = pageMap[slug] || { title: slug, type: '' };
-          return \`<tr>
-            <td>
-              <div class="truncate font-medium text-sm text-tx" title="\${escAttr(pm.title)}">\${esc(pm.title)}</div>
-              <div class="truncate font-mono text-xs text-tx-3 mt-1">/p/\${esc(slug)}</div>
-            </td>
-            <td>\${TYPE_PG}</td>
-            <td class="font-mono text-sm font-bold text-tx">\${(s.count??0).toLocaleString()}</td>
-            <td class="text-sm text-tx-2">\${s.lastAccess ? timeAgo(s.lastAccess) : '—'}</td>
-            <td><button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx !px-2 !py-1 !text-xs" data-title="\${escAttr(pm.title)}" onclick="openPageStatsModal(\${jsStr(slug)},this.dataset.title)">详情</button></td>
-          </tr>\`;
+          const m = pgModel(slug, s);
+          return '<tr>'
+            + '<td>'
+            + '<div class="truncate font-medium text-sm text-tx" title="' + escAttr(m.title) + '">' + esc(m.title) + '</div>'
+            + '<div class="truncate font-mono text-xs text-tx-3 mt-1">/p/' + esc(slug) + '</div>'
+            + '</td>'
+            + '<td>' + TYPE_PG + '</td>'
+            + '<td class="font-mono text-sm font-bold text-tx">' + m.count + '</td>'
+            + '<td class="text-sm text-tx-2">' + m.last + '</td>'
+            + '<td><button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx !px-2 !py-1 !text-xs" data-title="' + escAttr(m.title) + '" onclick="openPageStatsModal(' + jsStr(slug) + ',this.dataset.title)">详情</button></td>'
+            + '</tr>';
         }).join('')
       : '<tr><td colspan="5" class="text-center text-tx-3 p-8">暂无访问记录</td></tr>';
+    document.getElementById('topPagesCards').innerHTML = sortedPg.length
+      ? sortedPg.map(([slug,s]) => cardFromHomePage(pgModel(slug, s), TYPE_PG)).join('')
+      : cardEmpty('暂无访问记录');
 
     // ── 原型 Tab ──
     const TYPE_PT = \`<span class="text-2xs font-semibold px-2 py-px rounded bg-[rgba(200,200,200,.08)] text-tx-a border border-[rgba(200,200,200,.15)]">原型</span>\`;
@@ -1687,27 +1882,32 @@ export function renderAdminPage() {
         <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx !px-2 !py-1 !text-xs" data-title="\${escAttr(pm.title||id)}" onclick="openProtoStatsModal(\${jsStr(id)},this.dataset.title)">统计数据</button>
       </div>\`;
     };
-    const prRows = sortedPr.length
-      ? sortedPr.map(([id,s]) => {
-          const pm = protoMap[id] || { title: id, owner: '—' };
-          return \`<tr>
-            <td>\${protoTitleCell(id, pm)}</td>
-            <td>\${TYPE_PT}</td>
-            <td class="text-sm text-tx-2"><div class="truncate" title="\${escAttr(pm.owner||'—')}">\${esc(pm.owner||'—')}</div></td>
-            <td class="font-mono text-sm font-bold text-tx">\${(s.count??0).toLocaleString()}</td>
-            <td class="text-sm text-tx-2">\${s.lastAccess ? timeAgo(s.lastAccess) : '—'}</td>
-            <td>\${protoActions(id, pm)}</td>
-          </tr>\`;
-        }).join('')
-      : protos.slice(0,10).map(pm => \`<tr>
-          <td>\${protoTitleCell(pm.protoId, pm)}</td>
-          <td>\${TYPE_PT}</td>
-          <td class="text-sm text-tx-2"><div class="truncate" title="\${escAttr(pm.owner||'—')}">\${esc(pm.owner||'—')}</div></td>
-          <td class="font-mono text-sm font-bold text-tx">0</td>
-          <td class="text-sm text-tx-2">—</td>
-          <td>\${protoActions(pm.protoId, pm)}</td>
-        </tr>\`).join('') || '<tr><td colspan="6" class="text-center text-tx-3 p-8">暂无原型</td></tr>';
+    // 原型行模型：桌面 tr 与移动卡片共用，预览地址只在这里拼一次
+    const prModel = (id, s, pm) => ({
+      id: id, pm: pm,
+      title: pm.title || id,
+      owner: pm.owner || '—',
+      count: (s ? (s.count ?? 0) : 0).toLocaleString(),
+      last: s && s.lastAccess ? timeAgo(s.lastAccess) : '—',
+      previewUrl: location.origin + '/proto/' + id + '/' + (pm.accessPassword ? '?pwd=' + encodeURIComponent(pm.accessPassword) : '')
+    });
+    const prList = sortedPr.length
+      ? sortedPr.map(([id,s]) => prModel(id, s, protoMap[id] || { title: id, owner: '—' }))
+      : protos.slice(0,10).map(pm => prModel(pm.protoId, null, pm));
+    const prRows = prList.length
+      ? prList.map(m => '<tr>'
+          + '<td>' + protoTitleCell(m.id, m.pm) + '</td>'
+          + '<td>' + TYPE_PT + '</td>'
+          + '<td class="text-sm text-tx-2"><div class="truncate" title="' + escAttr(m.owner) + '">' + esc(m.owner) + '</div></td>'
+          + '<td class="font-mono text-sm font-bold text-tx">' + m.count + '</td>'
+          + '<td class="text-sm text-tx-2">' + m.last + '</td>'
+          + '<td>' + protoActions(m.id, m.pm) + '</td>'
+          + '</tr>').join('')
+      : '<tr><td colspan="6" class="text-center text-tx-3 p-8">暂无原型</td></tr>';
     document.getElementById('topProtosBody').innerHTML = prRows;
+    document.getElementById('topProtosCards').innerHTML = prList.length
+      ? prList.map(m => cardFromHomeProto(m, TYPE_PT)).join('')
+      : cardEmpty('暂无原型');
   }
 
   // ── Gallery ─────────────────────────────────────────────────────────────────
@@ -1912,6 +2112,7 @@ export function renderAdminPage() {
       empty.style.display = 'block';
       empty.textContent = (allImages.length || allProtos.length) ? '没有匹配的删除项' : '回收站为空';
       host.innerHTML = '';
+      document.getElementById('trashCards').innerHTML = cardEmpty(empty.textContent);
       return;
     }
     empty.style.display = 'none';
@@ -1930,6 +2131,7 @@ export function renderAdminPage() {
     const TYPE_IMG = '<span class="rounded-xs border border-green-r bg-green-g px-2 py-1 text-2xs font-semibold text-green">图片</span>';
     const TYPE_PROTO = '<span class="rounded-xs border border-[rgba(200,200,200,.15)] bg-[rgba(200,200,200,.08)] px-2 py-px text-2xs font-semibold text-tx-a">原型</span>';
 
+    const cards = [];
     // 表头：行内各列是定宽的，标题对齐要靠同一组宽度
     let html = '<div class="flex items-center gap-3 border-b border-bd-2 bg-bg-2 px-3 py-2 text-2xs font-bold uppercase tracking-[.1em] text-tx-3">'
       + '<span class="w-10 shrink-0"></span>'
@@ -1950,38 +2152,66 @@ export function renderAdminPage() {
         + '</div>';
 
       for (const it of g.images) {
+        // 一行取值只算一次：桌面定宽行与移动卡片共用
+        const m = {
+          kindKey: 'image|' + it.key,
+          title: it.name || it.key,
+          sub: esc(it.key),
+          badge: TYPE_IMG,
+          thumb: '<img class="h-10 w-10 rounded-sm border border-bd-2 bg-bg-2 object-cover" src="' + origin + '/' + encodeURI(it.key) + '" loading="lazy" alt="">',
+          deletedText: timeAgo(it.deletedAt),
+          leftText: trashDaysLeft(it.deletedAt, retention),
+          owner: owner,
+          and: trashAction('adminRestoreTrash', 'image', it.key),
+          purge: trashAction('adminPurgeTrash', 'image', it.key)
+        };
         html += '<div class="flex items-center gap-3 border-b border-bd px-3 py-2">'
           + '<img class="h-10 w-10 shrink-0 rounded-sm border border-bd-2 bg-bg-2 object-cover" src="' + origin + '/' + encodeURI(it.key) + '" loading="lazy">'
           + '<div class="min-w-0 flex-1">'
-          +   '<div class="truncate text-sm font-medium text-tx" title="' + escAttr(it.name || it.key) + '">' + esc(it.name || it.key) + '</div>'
+          +   '<div class="truncate text-sm font-medium text-tx" title="' + escAttr(m.title) + '">' + esc(m.title) + '</div>'
           +   '<div class="truncate font-mono text-2xs text-tx-3">' + esc(it.key) + '</div>'
           + '</div>'
           + '<span class="w-[56px] shrink-0">' + TYPE_IMG + '</span>'
-          + '<span class="w-[100px] shrink-0 text-xs text-tx-3">' + timeAgo(it.deletedAt) + '</span>'
-          + '<span class="w-22 shrink-0 text-xs text-tx-3">' + trashDaysLeft(it.deletedAt, retention) + '</span>'
+          + '<span class="w-[100px] shrink-0 text-xs text-tx-3">' + m.deletedText + '</span>'
+          + '<span class="w-22 shrink-0 text-xs text-tx-3">' + m.leftText + '</span>'
           + '<div class="flex shrink-0 gap-2">'
-          +   '<button class="' + ROW_BTN + '" ' + trashAction('adminRestoreTrash', 'image', it.key) + '>恢复</button>'
-          +   '<button class="' + ROW_BTN_RED + '" ' + trashAction('adminPurgeTrash', 'image', it.key) + '>彻底删除</button>'
+          +   '<button class="' + ROW_BTN + '" ' + m.and + '>恢复</button>'
+          +   '<button class="' + ROW_BTN_RED + '" ' + m.purge + '>彻底删除</button>'
           + '</div></div>';
+        cards.push(cardFromTrash(m));
       }
 
       for (const it of g.protos) {
+        const m = {
+          kindKey: 'proto|' + it.protoId,
+          title: it.title || it.protoId,
+          sub: esc(it.protoId) + ' · ' + (it.fileCount ?? '—') + ' 个文件 · ' + fmtSize(it.totalSize || 0),
+          badge: TYPE_PROTO,
+          thumb: '<div class="flex h-10 w-10 items-center justify-center rounded-sm border border-bd-2 bg-bg-2 text-tx-3"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2h12v5l-8 8H2V2z"/><line x1="5" y1="2" x2="5" y2="5"/><line x1="8" y1="2" x2="8" y2="4"/></svg></div>',
+          deletedText: timeAgo(it.deletedAt),
+          leftText: trashDaysLeft(it.deletedAt, retention),
+          owner: owner,
+          and: trashAction('adminRestoreTrash', 'proto', it.protoId),
+          purge: trashAction('adminPurgeTrash', 'proto', it.protoId)
+        };
         html += '<div class="flex items-center gap-3 border-b border-bd px-3 py-2">'
           + '<div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-bd-2 bg-bg-2 text-tx-3"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2h12v5l-8 8H2V2z"/><line x1="5" y1="2" x2="5" y2="5"/><line x1="8" y1="2" x2="8" y2="4"/></svg></div>'
           + '<div class="min-w-0 flex-1">'
-          +   '<div class="truncate text-sm font-medium text-tx" title="' + escAttr(it.title || it.protoId) + '">' + esc(it.title || it.protoId) + '</div>'
+          +   '<div class="truncate text-sm font-medium text-tx" title="' + escAttr(m.title) + '">' + esc(m.title) + '</div>'
           +   '<div class="truncate font-mono text-2xs text-tx-3">' + esc(it.protoId) + ' · ' + (it.fileCount ?? '—') + ' 个文件 · ' + fmtSize(it.totalSize || 0) + '</div>'
           + '</div>'
           + '<span class="w-[56px] shrink-0">' + TYPE_PROTO + '</span>'
-          + '<span class="w-[100px] shrink-0 text-xs text-tx-3">' + timeAgo(it.deletedAt) + '</span>'
-          + '<span class="w-22 shrink-0 text-xs text-tx-3">' + trashDaysLeft(it.deletedAt, retention) + '</span>'
+          + '<span class="w-[100px] shrink-0 text-xs text-tx-3">' + m.deletedText + '</span>'
+          + '<span class="w-22 shrink-0 text-xs text-tx-3">' + m.leftText + '</span>'
           + '<div class="flex shrink-0 gap-2">'
-          +   '<button class="' + ROW_BTN + '" ' + trashAction('adminRestoreTrash', 'proto', it.protoId) + '>恢复</button>'
-          +   '<button class="' + ROW_BTN_RED + '" ' + trashAction('adminPurgeTrash', 'proto', it.protoId) + '>彻底删除</button>'
+          +   '<button class="' + ROW_BTN + '" ' + m.and + '>恢复</button>'
+          +   '<button class="' + ROW_BTN_RED + '" ' + m.purge + '>彻底删除</button>'
           + '</div></div>';
+        cards.push(cardFromTrash(m));
       }
     }
     host.innerHTML = html;
+    document.getElementById('trashCards').innerHTML = cards.join('');
   }
 
   window.adminRestoreTrash = async function (type, id) {
@@ -2089,6 +2319,7 @@ export function renderAdminPage() {
   // ── User Management ──────────────────────────────────────────────────────────
   async function loadUsers() {
     document.getElementById('usersBody').innerHTML = '<tr><td colspan="6" class="text-center text-tx-3 p-6">加载中…</td></tr>';
+    document.getElementById('usersCards').innerHTML = '<div class="rounded-md border border-bd bg-bg-3 p-6 text-center text-sm text-tx-3">加载中…</div>';
     const res = await adminFetch('/admin/users', { headers: authH() });
     if (!res.ok) return;
     const { users } = await res.json();
@@ -2102,54 +2333,85 @@ export function renderAdminPage() {
     return Math.ceil(ms / 86400000) + ' 天后过期';
   }
 
-  function renderLoginStatus(u) {
-    if (!u.lastLoginAt) return \`<td class="text-sm text-tx-2 whitespace-nowrap">—</td>\`;
+  function loginState(u) {
+    if (!u.lastLoginAt) return { known: false, active: false, label: '', sub: '从未登录' };
     const ttlMs = (u.tokenTtlDays ?? 7) * 86400000;
-    const expiresAt = u.lastLoginAt + ttlMs;
-    const remaining = expiresAt - Date.now();
+    const remaining = u.lastLoginAt + ttlMs - Date.now();
     const active = remaining > 0;
-    const dot = active
+    return { known: true, active: active, label: active ? '活跃' : '离线', sub: timeAgo(u.lastLoginAt) + ' 登录 · ' + timeLeft(remaining) };
+  }
+
+  function renderLoginStatus(u) {
+    const st = loginState(u);
+    if (!st.known) return \`<td class="text-sm text-tx-2 whitespace-nowrap">—</td>\`;
+    const dot = st.active
       ? \`<span class="w-2 h-2 rounded-full bg-green shadow-[0_0_5px_rgba(52,211,153,.5)] inline-block shrink-0"></span>\`
       : \`<span class="w-2 h-2 rounded-full bg-tx-3 inline-block shrink-0"></span>\`;
-    const label = active
+    const label = st.active
       ? \`<span class="text-sm font-semibold text-green">活跃</span>\`
       : \`<span class="text-sm text-tx-3">离线</span>\`;
-    const sub = active
-      ? \`<span class="text-xs text-tx-3">\${timeAgo(u.lastLoginAt)} 登录 · \${timeLeft(remaining)}</span>\`
-      : \`<span class="text-xs text-tx-3">\${timeAgo(u.lastLoginAt)} 登录 · \${timeLeft(remaining)}</span>\`;
     return \`<td class="whitespace-nowrap">
       <div class="flex items-center gap-1">\${dot}\${label}</div>
-      <div class="mt-1">\${sub}</div>
+      <div class="mt-1"><span class="text-xs text-tx-3">\${st.sub}</span></div>
     </td>\`;
+  }
+
+  // 一行用户 → 一份取值模型；桌面 <tr> 与移动卡片都吃这个模型（只算一次）
+  function userModel(u) {
+    const p = u.permissions || {};
+    const perms = u.isAdmin
+      ? \`<span class="inline-flex items-center rounded-xs border border-brand-ring bg-brand-muted px-2 py-1 text-2xs font-semibold text-tx-a">超级管理员</span>\`
+      : [
+          p.canUpload ? '<span class="inline-flex items-center rounded-xs border border-green-r bg-green-g px-2 py-1 text-2xs font-semibold text-green">上传</span>' : '<span class="inline-flex items-center rounded-xs border border-bd bg-white/[.04] px-2 py-1 text-2xs font-semibold text-tx-3">禁止上传</span>',
+          p.canDelete ? '<span class="inline-flex items-center rounded-xs border border-green-r bg-green-g px-2 py-1 text-2xs font-semibold text-green">删除</span>' : '',
+          p.canEdit   ? '<span class="inline-flex items-center rounded-xs border border-green-r bg-green-g px-2 py-1 text-2xs font-semibold text-green">编辑</span>' : '',
+          p.apiAccess === 'read' ? '<span class="inline-flex items-center rounded-xs border border-amber-r bg-amber-g px-2 py-1 text-2xs font-semibold text-amber">API 只读</span>' : '',
+          p.apiAccess === 'off'  ? '<span class="inline-flex items-center rounded-xs border border-bd bg-white/[.04] px-2 py-1 text-2xs font-semibold text-tx-3">API 关闭</span>' : '',
+        ].filter(Boolean).join(' ');
+    const quota = u.isAdmin ? '<span class="text-tx-3">—</span>' : (u.quota ? \`今日 \${u.quota.daily} 次 · 共 \${u.quota.total} 次\` : '—');
+    const limits = u.isAdmin ? '<span class="text-tx-3">无限制</span>' : \`每日 \${p.dailyUploadLimit===-1?'∞':p.dailyUploadLimit} · 总量 \${p.maxTotalUploads===-1?'∞':p.maxTotalUploads}\`;
+    const disabled = u.disabled ? '<span class="inline-flex items-center rounded-xs border border-red-r bg-red-g px-2 py-1 text-2xs font-semibold text-red">已禁用</span> ' : '';
+    const actions = u.isAdmin ? '' : \`
+      <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx !px-2 !py-1 !text-xs" onclick="openEditUser(\${jsStr(u.username)})">编辑</button>
+      <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-red-r bg-red-g px-3 py-2 text-sm font-semibold leading-tight text-red transition hover:bg-red-r !px-2 !py-1 !text-xs" onclick="deleteUser(\${jsStr(u.username)})">删除</button>\`;
+    return { p: p, perms: perms, quota: quota, limits: limits, disabled: disabled, actions: actions, st: loginState(u), canManage: !u.isAdmin };
+  }
+
+  function cardFromUser(u) {
+    const m = userModel(u);
+    const dot = '<span class="mr-1 inline-block h-2 w-2 shrink-0 rounded-full ' + (m.st.active ? 'bg-green' : 'bg-tx-3') + '"></span>';
+    const stTxt = m.st.known ? dot + esc(m.st.label) : esc('从未登录');
+    const quotaTxt = u.isAdmin ? '不限量' : (u.quota ? esc('今日 ' + u.quota.daily + ' · 共 ' + u.quota.total) : '—');
+    const limitTxt = u.isAdmin ? '' : esc('日限 ' + (m.p.dailyUploadLimit===-1?'∞':m.p.dailyUploadLimit) + ' · 总限 ' + (m.p.maxTotalUploads===-1?'∞':m.p.maxTotalUploads));
+    const badge = u.isAdmin
+      ? '<span class="shrink-0 rounded-xs border border-brand-ring bg-brand-muted px-1.5 py-px text-2xs font-semibold text-tx-a">管理员</span>'
+      : (u.disabled ? '<span class="shrink-0 rounded-xs border border-red-r bg-red-g px-1.5 py-px text-2xs font-semibold text-red">已禁用</span>' : '');
+    return mobCard({
+      title: esc(u.username),
+      badge: badge,
+      meta: mobMetaJoin([stTxt, quotaTxt, limitTxt]),
+      kind: m.canManage ? 'user' : '',
+      key: u.username
+    });
   }
 
   function renderUsers(users) {
     document.getElementById('usersBody').innerHTML = users.map(u => {
-      const p = u.permissions;
-      const perms = u.isAdmin
-        ? \`<span class="inline-flex items-center rounded-xs border border-brand-ring bg-brand-muted px-2 py-1 text-2xs font-semibold text-tx-a">超级管理员</span>\`
-        : [
-            p.canUpload ? '<span class="inline-flex items-center rounded-xs border border-green-r bg-green-g px-2 py-1 text-2xs font-semibold text-green">上传</span>' : '<span class="inline-flex items-center rounded-xs border border-bd bg-white/[.04] px-2 py-1 text-2xs font-semibold text-tx-3">禁止上传</span>',
-            p.canDelete ? '<span class="inline-flex items-center rounded-xs border border-green-r bg-green-g px-2 py-1 text-2xs font-semibold text-green">删除</span>' : '',
-            p.canEdit   ? '<span class="inline-flex items-center rounded-xs border border-green-r bg-green-g px-2 py-1 text-2xs font-semibold text-green">编辑</span>' : '',
-            p.apiAccess === 'read' ? '<span class="inline-flex items-center rounded-xs border border-amber-r bg-amber-g px-2 py-1 text-2xs font-semibold text-amber">API 只读</span>' : '',
-            p.apiAccess === 'off'  ? '<span class="inline-flex items-center rounded-xs border border-bd bg-white/[.04] px-2 py-1 text-2xs font-semibold text-tx-3">API 关闭</span>' : '',
-          ].filter(Boolean).join(' ');
-      const quota = u.isAdmin ? '<span class="text-tx-3">—</span>' : (u.quota ? \`今日 \${u.quota.daily} 次 · 共 \${u.quota.total} 次\` : '—');
-      const limits = u.isAdmin ? '<span class="text-tx-3">无限制</span>' : \`每日 \${p.dailyUploadLimit===-1?'∞':p.dailyUploadLimit} · 总量 \${p.maxTotalUploads===-1?'∞':p.maxTotalUploads}\`;
-      const disabled = u.disabled ? '<span class="inline-flex items-center rounded-xs border border-red-r bg-red-g px-2 py-1 text-2xs font-semibold text-red">已禁用</span> ' : '';
-      const actions = u.isAdmin ? '' : \`
-        <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx !px-2 !py-1 !text-xs" onclick="openEditUser(\${jsStr(u.username)})">编辑</button>
-        <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-red-r bg-red-g px-3 py-2 text-sm font-semibold leading-tight text-red transition hover:bg-red-r !px-2 !py-1 !text-xs" onclick="deleteUser(\${jsStr(u.username)})">删除</button>\`;
+      const m = userModel(u);
       return \`<tr>
-        <td class="font-medium">\${disabled}\${esc(u.username)}</td>
-        <td>\${perms}</td>
-        <td class="text-sm text-tx-2">\${quota}</td>
-        <td class="text-sm text-tx-2">\${limits}</td>
+        <td class="font-medium">\${m.disabled}\${esc(u.username)}</td>
+        <td>\${m.perms}</td>
+        <td class="text-sm text-tx-2">\${m.quota}</td>
+        <td class="text-sm text-tx-2">\${m.limits}</td>
         \${renderLoginStatus(u)}
-        <td>\${actions}</td>
+        <td>\${m.actions}</td>
       </tr>\`;
     }).join('') || '<tr><td colspan="6" class="text-center text-tx-3 p-6">暂无用户</td></tr>';
+    const cards = document.getElementById('usersCards');
+    if (!cards) return;
+    cards.innerHTML = users.length
+      ? users.map(cardFromUser).join('')
+      : '<div class="rounded-md border border-bd bg-bg-3 p-8 text-center text-sm text-tx-3">暂无用户</div>';
   }
 
   document.getElementById('createUserBtn').addEventListener('click', () => openUserModal(null));
@@ -2246,7 +2508,15 @@ export function renderAdminPage() {
     enabledTypes = new Set(cfg.allowedTypes.split(',').map(t => t.trim()));
     renderTypesGrid();
     document.getElementById('cfgAdminUser').textContent = cfg.adminUsername ?? '(已设置)';
+    const apiBase = document.getElementById('cfgApiBase');
+    if (apiBase) apiBase.textContent = location.origin;
   }
+
+  document.getElementById('settingsNewUserBtn')?.addEventListener('click', () => {
+    switchSection('users');
+    window.scrollTo({ top: 0 });
+    setTimeout(() => document.getElementById('createUserBtn')?.click(), 60);
+  });
 
   function renderTypesGrid() {
     document.getElementById('typesGrid').innerHTML = ALL_TYPES.map(t =>
@@ -2276,6 +2546,7 @@ export function renderAdminPage() {
     document.getElementById('smLast').textContent = '…';
     document.getElementById('countryBars').innerHTML = '';
     document.getElementById('accessLogBody').innerHTML = '<tr><td class="text-tx-3 text-center p-4" colspan="5">加载中…</td></tr>';
+    document.getElementById('accessLogCards').innerHTML = cardEmpty('加载中…');
     document.getElementById('statsModal').classList.add('show');
     try {
       const res = await adminFetch('/admin/image-stats/' + encodeURIComponent(key), { headers: authH() });
@@ -2288,13 +2559,19 @@ export function renderAdminPage() {
       document.getElementById('countryBars').innerHTML = cl.slice(0,8).map(([cc,cnt]) =>
         \`<div class="flex items-center gap-2 mb-1 text-sm"><span class="w-9 shrink-0 font-mono text-xs text-tx-2">\${esc(cc)}</span><div class="h-1 flex-1 rounded-xs bg-bd"><div class="h-1 rounded-xs bg-brand transition-[width] duration-[.4s]" style="width:\${(cnt/maxV*100).toFixed(1)}%"></div></div><span class="w-7 text-right text-xs text-tx-3">\${cnt}</span></div>\`
       ).join('') || '<span class="text-tx-3 text-sm">暂无数据</span>';
-      document.getElementById('accessLogBody').innerHTML = (data.accesses ?? []).length
-        ? (data.accesses ?? []).slice(0,50).map(a =>
-            \`<tr><td>\${new Date(a.ts).toLocaleString('zh-CN')}</td><td>\${esc(a.ip)}</td><td>\${esc(a.country)}</td><td>\${esc([a.city,a.region].filter(x=>x&&x!=='—').join(' '))}</td><td class="text-tx-3">\${a.org!=='—'?esc(a.org):''}</td></tr>\`
-          ).join('')
-        // 2026-11-04 起统计改为定长计数行（不再存逐条 IP/城市），明细表改为说明行
-        : \`<tr><td colspan="5" class="text-tx-3 text-center py-4">\${data.count ? '现按访问次数与国家分布统计（不再记录逐条明细）' : '暂无记录'}</td></tr>\`;
-    } catch { document.getElementById('accessLogBody').innerHTML = '<tr><td colspan="5" class="text-tx-3 text-center">加载失败</td></tr>'; }
+      // 2026-11-04 起统计改为定长计数行（不再存逐条 IP/城市），明细表改为说明行
+      const logs = (data.accesses ?? []).slice(0,50).map(a => logModel(a));
+      const emptyLog = data.count ? '现按访问次数与国家分布统计（不再记录逐条明细）' : '暂无记录';
+      document.getElementById('accessLogBody').innerHTML = logs.length
+        ? logs.map(m => '<tr><td>' + m.full + '</td><td>' + esc(m.ip) + '</td><td>' + esc(m.country) + '</td><td>' + esc(m.city) + '</td><td class="text-tx-3">' + esc(m.org) + '</td></tr>').join('')
+        : '<tr><td colspan="5" class="text-tx-3 text-center py-4">' + emptyLog + '</td></tr>';
+      document.getElementById('accessLogCards').innerHTML = logs.length
+        ? logs.map(cardFromLog).join('')
+        : cardEmpty(emptyLog);
+    } catch {
+      document.getElementById('accessLogBody').innerHTML = '<tr><td colspan="5" class="text-tx-3 text-center">加载失败</td></tr>';
+      document.getElementById('accessLogCards').innerHTML = cardEmpty('加载失败');
+    }
   }
   document.getElementById('statsModalClose').addEventListener('click', () => document.getElementById('statsModal').classList.remove('show'));
   document.getElementById('statsModal').addEventListener('click', e => { if (e.target===document.getElementById('statsModal')) document.getElementById('statsModal').classList.remove('show'); });
@@ -2308,6 +2585,7 @@ export function renderAdminPage() {
     document.getElementById('psmCountryBars').innerHTML = '';
     document.getElementById('psmIpBars').innerHTML = '';
     document.getElementById('psmLogBody').innerHTML = '<tr><td class="text-tx-3 text-center p-4" colspan="5">加载中…</td></tr>';
+    document.getElementById('psmLogCards').innerHTML = cardEmpty('加载中…');
     document.getElementById('pageStatsModal').classList.add('show');
     try {
       const res = await adminFetch('/admin/page-stats/' + encodeURIComponent(slug), { headers: authH() });
@@ -2331,13 +2609,17 @@ export function renderAdminPage() {
       ).join('') || '<span class="text-tx-3 text-sm">暂无数据</span>';
 
       // Access log
-      document.getElementById('psmLogBody').innerHTML = (data.accesses ?? []).length
-        ? (data.accesses ?? []).slice(0,50).map(a =>
-            \`<tr><td>\${new Date(a.ts).toLocaleString('zh-CN')}</td><td class="font-mono">\${esc(a.ip)}</td><td>\${esc(a.country)}</td><td>\${esc([a.city,a.region].filter(x=>x&&x!=='—').join(' '))}</td><td class="text-tx-3">\${a.org!=='—'?esc(a.org):''}</td></tr>\`
-          ).join('')
-        : \`<tr><td colspan="5" class="text-tx-3 text-center py-4">\${data.count ? '现按访问次数与国家分布统计（不再记录逐条明细）' : '暂无记录'}</td></tr>\`;
+      const plogs = (data.accesses ?? []).slice(0,50).map(a => logModel(a));
+      const pEmpty = data.count ? '现按访问次数与国家分布统计（不再记录逐条明细）' : '暂无记录';
+      document.getElementById('psmLogBody').innerHTML = plogs.length
+        ? plogs.map(m => '<tr><td>' + m.full + '</td><td class="font-mono">' + esc(m.ip) + '</td><td>' + esc(m.country) + '</td><td>' + esc(m.city) + '</td><td class="text-tx-3">' + esc(m.org) + '</td></tr>').join('')
+        : '<tr><td colspan="5" class="text-tx-3 text-center py-4">' + pEmpty + '</td></tr>';
+      document.getElementById('psmLogCards').innerHTML = plogs.length
+        ? plogs.map(cardFromLog).join('')
+        : cardEmpty(pEmpty);
     } catch {
       document.getElementById('psmLogBody').innerHTML = '<tr><td colspan="5" class="text-tx-3 text-center">加载失败</td></tr>';
+      document.getElementById('psmLogCards').innerHTML = cardEmpty('加载失败');
     }
   }
   document.getElementById('psmClose').addEventListener('click', () => document.getElementById('pageStatsModal').classList.remove('show'));
@@ -2351,6 +2633,7 @@ export function renderAdminPage() {
     document.getElementById('prsLast').textContent = '…';
     document.getElementById('prsCountryBars').innerHTML = '';
     document.getElementById('prsLogBody').innerHTML = '<tr><td colspan="3" class="text-tx-3 text-center">加载中…</td></tr>';
+    document.getElementById('prsLogCards').innerHTML = cardEmpty('加载中…');
     document.getElementById('protoStatsModal').classList.add('show');
     try {
       const res = await adminFetch('/admin/proto-stats/' + encodeURIComponent(protoId), { headers: authH() });
@@ -2364,13 +2647,17 @@ export function renderAdminPage() {
       document.getElementById('prsCountryBars').innerHTML = cl.map(([c,cnt]) =>
         \`<div class="flex items-center gap-2 mb-1 text-sm"><span class="w-9 shrink-0 font-mono text-xs text-tx-2">\${esc(c)}</span><div class="h-1 flex-1 rounded-xs bg-bd"><div class="h-1 rounded-xs bg-brand transition-[width] duration-[.4s]" style="width:\${(cnt/maxC*100).toFixed(1)}%"></div></div><span class="w-7 text-right text-xs text-tx-3">\${cnt}</span></div>\`
       ).join('') || '<span class="text-tx-3 text-sm">暂无数据</span>';
-      document.getElementById('prsLogBody').innerHTML = (data.accesses ?? []).length
-        ? (data.accesses ?? []).slice(0,50).map(a =>
-            \`<tr><td>\${new Date(a.ts).toLocaleString('zh-CN')}</td><td class="font-mono text-xs">\${esc(a.ip)}</td><td>\${esc(a.country)}</td></tr>\`
-          ).join('')
-        : \`<tr><td colspan="3" class="text-tx-3 text-center py-4">\${data.count ? '现按访问次数与国家分布统计（不再记录逐条明细）' : '暂无记录'}</td></tr>\`;
+      const rlogs = (data.accesses ?? []).slice(0,50).map(a => logModel(a));
+      const rEmpty = data.count ? '现按访问次数与国家分布统计（不再记录逐条明细）' : '暂无记录';
+      document.getElementById('prsLogBody').innerHTML = rlogs.length
+        ? rlogs.map(m => '<tr><td>' + m.full + '</td><td class="font-mono text-xs">' + esc(m.ip) + '</td><td>' + esc(m.country) + '</td></tr>').join('')
+        : '<tr><td colspan="3" class="text-tx-3 text-center py-4">' + rEmpty + '</td></tr>';
+      document.getElementById('prsLogCards').innerHTML = rlogs.length
+        ? rlogs.map(cardFromLog).join('')
+        : cardEmpty(rEmpty);
     } catch {
       document.getElementById('prsLogBody').innerHTML = '<tr><td colspan="3" class="text-tx-3 text-center">加载失败</td></tr>';
+      document.getElementById('prsLogCards').innerHTML = cardEmpty('加载失败');
     }
   }
   document.getElementById('prsClose').addEventListener('click', () => document.getElementById('protoStatsModal').classList.remove('show'));
@@ -2889,28 +3176,42 @@ export function renderAdminPage() {
     document.getElementById('pgDragHead')?.classList.toggle('scoped', true);
     document.getElementById('adminPageReorderHint')?.classList.toggle('hidden', false);
     const dragCol = 'pg-drag-col scoped hidden w-[28px] text-center [&.scoped]:table-cell';
+    // 页面行取值只算一次：桌面 tr 与移动卡片共用
+    const pgModelOf = p => ({
+      slug: p.slug,
+      title: p.title || p.slug,
+      typeBadge: TYPE_LABEL[p.type] || p.type,
+      owner: p.owner || '—',
+      projectName: p.projectId ? (projMap[p.projectId] || '--') : '--',
+      groupName: p.groupId ? (grpMap[p.groupId] || '--') : '--',
+      isPublic: !!p.isPublic,
+      updated: timeAgo(p.updatedAt)
+    });
     document.getElementById('adminPagesBody').innerHTML = sorted.length
-      ? sorted.map(p => \`<tr data-slug="\${escAttr(p.slug)}" draggable="true" class="pg-drag-row" data-project-id="\${escAttr(p.projectId||'')}" data-group-id="\${escAttr(p.groupId||'')}">
+      ? sorted.map(p => { const m = pgModelOf(p); return \`<tr data-slug="\${escAttr(m.slug)}" draggable="true" class="pg-drag-row" data-project-id="\${escAttr(p.projectId||'')}" data-group-id="\${escAttr(p.groupId||'')}">
           <td class="\${dragCol} cursor-grab select-none text-tx-3 active:cursor-grabbing pointer-events-none">⠿</td>
-          <td class="\${checkCol}"><input type="checkbox" class="h-4 w-4 cursor-pointer accent-tx-2" data-slug="\${escAttr(p.slug)}" \${adminPageSelected.has(p.slug)?'checked':''} onchange="adminPageToggleSel(\${jsStr(p.slug)},this.checked)"></td>
+          <td class="\${checkCol}"><input type="checkbox" class="h-4 w-4 cursor-pointer accent-tx-2" data-slug="\${escAttr(m.slug)}" \${adminPageSelected.has(m.slug)?'checked':''} onchange="adminPageToggleSel(\${jsStr(m.slug)},this.checked)"></td>
           <td>
-            <div class="font-medium text-sm">\${esc(p.title)}</div>
-            <div class="font-mono text-xs text-tx-3">/p/\${esc(p.slug)}</div>
+            <div class="font-medium text-sm">\${esc(m.title)}</div>
+            <div class="font-mono text-xs text-tx-3">/p/\${esc(m.slug)}</div>
           </td>
-          <td>\${TYPE_LABEL[p.type] || p.type}</td>
-          <td class="text-sm text-tx-2">@\${esc(p.owner || '—')}</td>
-          <td class="text-sm text-tx-2">\${p.projectId ? esc(projMap[p.projectId] || '--') : '--'}</td>
-          <td class="text-sm text-tx-2">\${p.groupId ? esc(grpMap[p.groupId] || '--') : '--'}</td>
-          <td>\${p.isPublic ? '<span class="text-green text-sm">公开</span>' : '<span class="text-tx-3 text-sm">私密</span>'}</td>
-          <td class="text-sm text-tx-2">\${timeAgo(p.updatedAt)}</td>
+          <td>\${m.typeBadge}</td>
+          <td class="text-sm text-tx-2">@\${esc(m.owner)}</td>
+          <td class="text-sm text-tx-2">\${esc(m.projectName)}</td>
+          <td class="text-sm text-tx-2">\${esc(m.groupName)}</td>
+          <td>\${m.isPublic ? '<span class="text-green text-sm">公开</span>' : '<span class="text-tx-3 text-sm">私密</span>'}</td>
+          <td class="text-sm text-tx-2">\${m.updated}</td>
           <td class="whitespace-nowrap">
-            <a href="/p/\${escAttr(p.slug)}" target="_blank" draggable="false" class="inline-flex min-h-7 items-center rounded-sm border border-bd bg-bg-4 px-2 py-1 text-xs font-semibold text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx no-underline" onclick="event.stopPropagation()">预览</a>
-            <button class="inline-flex min-h-7 items-center rounded-sm border border-bd bg-bg-4 px-2 py-1 text-xs font-semibold text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" onclick="event.stopPropagation();adminEditPage(\${jsStr(p.slug)})">编辑</button>
-            <button class="inline-flex min-h-7 items-center rounded-sm border border-bd bg-bg-4 px-2 py-1 text-xs font-semibold text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" data-title="\${escAttr(p.title)}" onclick="event.stopPropagation();openPageStatsModal(\${jsStr(p.slug)},this.dataset.title)">统计</button>
-            <button class="inline-flex min-h-7 items-center rounded-sm border border-red-r bg-red-g px-2 py-1 text-xs font-semibold text-red transition hover:bg-red-r" onclick="event.stopPropagation();adminDeletePage(\${jsStr(p.slug)})">删除</button>
+            <a href="/p/\${escAttr(m.slug)}" target="_blank" draggable="false" class="inline-flex min-h-7 items-center rounded-sm border border-bd bg-bg-4 px-2 py-1 text-xs font-semibold text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx no-underline" onclick="event.stopPropagation()">预览</a>
+            <button class="inline-flex min-h-7 items-center rounded-sm border border-bd bg-bg-4 px-2 py-1 text-xs font-semibold text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" onclick="event.stopPropagation();adminEditPage(\${jsStr(m.slug)})">编辑</button>
+            <button class="inline-flex min-h-7 items-center rounded-sm border border-bd bg-bg-4 px-2 py-1 text-xs font-semibold text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" data-title="\${escAttr(m.title)}" onclick="event.stopPropagation();openPageStatsModal(\${jsStr(m.slug)},this.dataset.title)">统计</button>
+            <button class="inline-flex min-h-7 items-center rounded-sm border border-red-r bg-red-g px-2 py-1 text-xs font-semibold text-red transition hover:bg-red-r" onclick="event.stopPropagation();adminDeletePage(\${jsStr(m.slug)})">删除</button>
           </td>
-        </tr>\`).join('')
+        </tr>\`; }).join('')
       : '<tr><td colspan="10" class="text-center text-tx-3 p-6">暂无页面</td></tr>';
+    document.getElementById('adminPagesCards').innerHTML = sorted.length
+      ? sorted.map(p => cardFromAdminPage(pgModelOf(p))).join('')
+      : cardEmpty('暂无页面');
     // update select-all checkbox state
     const allCbs = document.querySelectorAll('#adminPagesBody .pg-check');
     const visSlugs = [...allCbs].map(cb => cb.dataset.slug);
@@ -3516,42 +3817,59 @@ export function renderAdminPage() {
     const tbody = document.getElementById('adminProtosBody');
     const empty = document.getElementById('adminProtosEmpty');
     tbody.innerHTML = '<tr><td colspan="10" class="text-center text-tx-3 p-6">加载中…</td></tr>';
+    document.getElementById('adminProtosCards').innerHTML = cardEmpty('加载中…');
     empty.style.display = 'none';
     try {
       const res = await adminFetch('/admin/protos', { headers: authH() });
       if (!res.ok) { tbody.innerHTML = '<tr><td colspan="10" class="text-center text-tx-3 p-6">加载失败</td></tr>'; return; }
       const { protos } = await res.json();
-      if (!protos.length) { tbody.innerHTML = ''; empty.style.display = 'block'; return; }
-      tbody.innerHTML = protos.map(p => {
+      if (!protos.length) { tbody.innerHTML = ''; empty.style.display = 'block'; document.getElementById('adminProtosCards').innerHTML = ''; return; }
+      // 原型行取值只算一次：桌面 tr 与移动卡片共用
+      const protoModelOf = p => {
         const url = location.origin + '/proto/' + p.protoId + '/';
         const previewUrl = url + (p.accessPassword ? '?pwd=' + encodeURIComponent(p.accessPassword) : '');
         const lock = p.hasPassword ? '<span class="inline-flex items-center bg-amber-g text-amber rounded-xs px-2 py-1"><svg class="h-3 w-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5 7V4.5a3 3 0 0 1 6 0V7"/></svg></span>' : '';
         const priv = p.isPrivate ? '<span class="bg-white/[.06] text-tx-2 rounded text-2xs px-1 py-px">私有</span>' : '';
-        const pwdCell = p.hasPassword
-          ? \`<div class="font-mono text-sm text-amber">\${esc(p.accessPassword || '••••••')}</div><div class="text-2xs text-tx-3 mt-1">有效期：\${formatExpiry(p.passwordExpiry)}</div>\`
-          : '<span class="text-tx-3 text-sm">无</span>';
         const verCount = (p.versions ?? []).length;
-        const verBadge = \`<span class="font-mono text-xs text-tx-2">v\${p.version || 1}\${verCount > 1 ? ' ('+verCount+')' : ''}</span>\`;
         const visits = p.visitCount ?? 0;
-        return \`<tr>
+        return {
+          id: p.protoId,
+          title: p.title || p.protoId,
+          owner: p.owner || '—',
+          files: p.fileCount ?? '—',
+          size: fmtSize(p.totalSize || 0),
+          badges: lock + priv,
+          pwdCell: p.hasPassword
+            ? '<div class="font-mono text-sm text-amber">' + esc(p.accessPassword || '••••••') + '</div><div class="text-2xs text-tx-3 mt-1">有效期：' + formatExpiry(p.passwordExpiry) + '</div>'
+            : '<span class="text-tx-3 text-sm">无</span>',
+          verBadge: '<span class="font-mono text-xs text-tx-2">v' + (p.version || 1) + (verCount > 1 ? ' (' + verCount + ')' : '') + '</span>',
+          visitText: visits > 0 ? visits.toLocaleString() : '—',
+          created: fmtDate(p.createdAt),
+          updated: timeAgo(p.updatedAt || p.createdAt),
+          previewUrl: previewUrl
+        };
+      };
+      tbody.innerHTML = protos.map(p => { const m = protoModelOf(p); return \`<tr>
           <td>
-            <div class="font-medium text-md flex items-center gap-1 flex-wrap">\${esc(p.title || p.protoId)} \${lock}\${priv}</div>
-            <div class="font-mono text-2xs text-tx-3">\${p.protoId}</div>
+            <div class="font-medium text-md flex items-center gap-1 flex-wrap">\${esc(m.title)} \${m.badges}</div>
+            <div class="font-mono text-2xs text-tx-3">\${esc(m.id)}</div>
           </td>
-          <td class="text-sm text-tx-2">@\${esc(p.owner || '—')}</td>
-          <td class="text-sm text-tx-2">\${p.fileCount ?? '—'}</td>
-          <td class="text-sm text-tx-2">\${fmtSize(p.totalSize || 0)}</td>
-          <td>\${pwdCell}</td>
-          <td>\${verBadge}</td>
-          <td class="font-mono text-sm font-bold text-tx">\${visits > 0 ? visits.toLocaleString() : '—'}</td>
-          <td class="text-sm text-tx-2 whitespace-nowrap">\${fmtDate(p.createdAt)}</td>
-          <td class="text-sm text-tx-2 whitespace-nowrap">\${timeAgo(p.updatedAt || p.createdAt)}</td>
+          <td class="text-sm text-tx-2">@\${esc(m.owner)}</td>
+          <td class="text-sm text-tx-2">\${m.files}</td>
+          <td class="text-sm text-tx-2">\${m.size}</td>
+          <td>\${m.pwdCell}</td>
+          <td>\${m.verBadge}</td>
+          <td class="font-mono text-sm font-bold text-tx">\${m.visitText}</td>
+          <td class="text-sm text-tx-2 whitespace-nowrap">\${m.created}</td>
+          <td class="text-sm text-tx-2 whitespace-nowrap">\${m.updated}</td>
           <td class="whitespace-nowrap">
-            <a href="\${previewUrl}" target="_blank" class="inline-flex min-h-8 items-center justify-center gap-1 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx !px-2 !py-1 !text-xs no-underline">预览</a>
-            <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-red-r bg-red-g px-3 py-2 text-sm font-semibold leading-tight text-red transition hover:bg-red-r !px-2 !py-1 !text-xs" onclick="adminDeleteProto(\${jsStr(p.protoId)})">删除</button>
+            <a href="\${escAttr(m.previewUrl)}" target="_blank" class="inline-flex min-h-8 items-center justify-center gap-1 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx !px-2 !py-1 !text-xs no-underline">预览</a>
+            <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-red-r bg-red-g px-3 py-2 text-sm font-semibold leading-tight text-red transition hover:bg-red-r !px-2 !py-1 !text-xs" onclick="adminDeleteProto(\${jsStr(m.id)})">删除</button>
           </td>
-        </tr>\`;
-      }).join('');
+        </tr>\`; }).join('');
+      document.getElementById('adminProtosCards').innerHTML = protos.length
+        ? protos.map(p => cardFromAdminProto(protoModelOf(p))).join('')
+        : cardEmpty('暂无原型');
     } catch { tbody.innerHTML = '<tr><td colspan="10" class="text-center text-tx-3 p-6">加载失败</td></tr>'; }
   }
 
@@ -3943,6 +4261,7 @@ export function renderAdminPage() {
   async function loadMemberStats() {
     document.getElementById('memberTableBody').innerHTML =
       '<tr><td colspan="7" class="text-center text-tx-3 p-8">加载中…</td></tr>';
+    document.getElementById('memberCards').innerHTML = '<div class="rounded-md border border-bd bg-bg-3 p-6 text-center text-sm text-tx-3">加载中…</div>';
     const res = await adminFetch('/admin/member-stats', { headers: authH() });
     if (!res.ok) return;
     const { users } = await res.json();
@@ -3979,56 +4298,86 @@ export function renderAdminPage() {
     if (!sorted.length) {
       document.getElementById('memberTableBody').innerHTML =
         '<tr><td colspan="7" class="text-center text-tx-3 p-8">暂无成员账号</td></tr>';
+      document.getElementById('memberCards').innerHTML =
+        '<div class="rounded-md border border-bd bg-bg-3 p-6 text-center text-sm text-tx-3">暂无成员账号</div>';
       return;
     }
 
     document.getElementById('memberTableBody').innerHTML = sorted.map(u => {
-      const p = u.permissions;
-      const disabledBadge = u.disabled ? '<span class="inline-flex items-center rounded-xs border border-red-r bg-red-g px-2 py-1 text-2xs font-semibold text-red mr-1">已禁用</span>' : '';
-      const statusDot = u.disabled
-        ? '<span class="text-red text-xs">● 已禁用</span>'
-        : '<span class="text-green text-xs">● 正常</span>';
-
-      // Today quota bar
-      const dLim = p ? p.dailyUploadLimit : -1;
-      const dPct = dLim > 0 ? Math.min(100, u.uploads.today / dLim * 100) : 0;
-      const dClass = dPct >= 100 ? ' full' : dPct >= 80 ? ' warn' : '';
-      let todayCell;
-      if (dLim === -1) {
-        todayCell = '<span class="text-sm">' + u.uploads.today + ' <span class="text-tx-3">/ ∞</span></span>';
-      } else {
-        todayCell = '<div class="text-sm">' + u.uploads.today + ' <span class="text-tx-3">/ ' + dLim + '</span></div>'
-          + '<div class="mt-1 h-1 w-22 rounded-sm bg-bd"><div class="quota-fill h-1 rounded-sm bg-brand transition-[width] [&.warn]:bg-amber [&.full]:bg-red' + dClass + '" style="width:' + dPct.toFixed(0) + '%"></div></div>';
-      }
-
-      // Total quota bar
-      const tLim = p ? p.maxTotalUploads : -1;
-      const tPct = tLim > 0 ? Math.min(100, u.uploads.total / tLim * 100) : 0;
-      const tClass = tPct >= 100 ? ' full' : tPct >= 80 ? ' warn' : '';
-      let totalCell;
-      if (tLim === -1) {
-        totalCell = '<span class="text-sm">' + u.uploads.total + ' <span class="text-tx-3">/ ∞</span></span>';
-      } else {
-        totalCell = '<div class="text-sm">' + u.uploads.total + ' <span class="text-tx-3">/ ' + tLim + '</span></div>'
-          + '<div class="mt-1 h-1 w-22 rounded-sm bg-bd"><div class="quota-fill h-1 rounded-sm bg-brand transition-[width] [&.warn]:bg-amber [&.full]:bg-red' + tClass + '" style="width:' + tPct.toFixed(0) + '%"></div></div>';
-      }
-
-      const permsList = p ? [
-        p.canUpload ? '<span class="inline-flex items-center rounded-xs border border-green-r bg-green-g px-2 py-1 text-2xs font-semibold text-green">上传</span>' : '<span class="inline-flex items-center rounded-xs border border-bd bg-white/[.04] px-2 py-1 text-2xs font-semibold text-tx-3">禁止上传</span>',
-        p.canDelete ? '<span class="inline-flex items-center rounded-xs border border-green-r bg-green-g px-2 py-1 text-2xs font-semibold text-green">删除</span>' : '',
-        p.canEdit   ? '<span class="inline-flex items-center rounded-xs border border-green-r bg-green-g px-2 py-1 text-2xs font-semibold text-green">编辑</span>' : '',
-      ].filter(Boolean).join(' ') : '—';
-
+      const m = memberModel(u);
       return '<tr>'
-        + '<td class="font-medium">' + disabledBadge + esc(u.username) + '</td>'
-        + '<td>' + statusDot + '</td>'
-        + '<td class="min-w-28">' + todayCell + '</td>'
-        + '<td class="min-w-28">' + totalCell + '</td>'
-        + '<td class="text-center" style="color:' + (u.pages ? 'var(--tx)' : 'var(--tx-3)') + '">' + u.pages + '</td>'
-        + '<td>' + permsList + '</td>'
-        + '<td class="text-sm text-tx-2">' + (u.createdAt ? timeAgo(u.createdAt) : '—') + '</td>'
+        + '<td class="font-medium">' + m.disabledBadge + esc(u.username) + '</td>'
+        + '<td>' + m.statusDot + '</td>'
+        + '<td class="min-w-28">' + m.todayCell + '</td>'
+        + '<td class="min-w-28">' + m.totalCell + '</td>'
+        + '<td class="text-center" style="color:' + m.pagesStyle + '">' + m.pages + '</td>'
+        + '<td>' + m.permsList + '</td>'
+        + '<td class="text-sm text-tx-2">' + m.created + '</td>'
         + '</tr>';
     }).join('');
+
+    document.getElementById('memberCards').innerHTML = sorted.map(cardFromMember).join('');
+  }
+
+  // 成员行的取值只算一次：桌面 td 与移动卡片共用同一份
+  function memberModel(u) {
+    const p = u.permissions;
+    const disabledBadge = u.disabled ? '<span class="inline-flex items-center rounded-xs border border-red-r bg-red-g px-2 py-1 text-2xs font-semibold text-red mr-1">已禁用</span>' : '';
+    const statusDot = u.disabled
+      ? '<span class="text-red text-xs">● 已禁用</span>'
+      : '<span class="text-green text-xs">● 正常</span>';
+
+    // Today quota bar
+    const dLim = p ? p.dailyUploadLimit : -1;
+    const dPct = dLim > 0 ? Math.min(100, u.uploads.today / dLim * 100) : 0;
+    const dClass = dPct >= 100 ? ' full' : dPct >= 80 ? ' warn' : '';
+    let todayCell;
+    if (dLim === -1) {
+      todayCell = '<span class="text-sm">' + u.uploads.today + ' <span class="text-tx-3">/ ∞</span></span>';
+    } else {
+      todayCell = '<div class="text-sm">' + u.uploads.today + ' <span class="text-tx-3">/ ' + dLim + '</span></div>'
+        + '<div class="mt-1 h-1 w-22 rounded-sm bg-bd"><div class="quota-fill h-1 rounded-sm bg-brand transition-[width] [&.warn]:bg-amber [&.full]:bg-red' + dClass + '" style="width:' + dPct.toFixed(0) + '%"></div></div>';
+    }
+
+    // Total quota bar
+    const tLim = p ? p.maxTotalUploads : -1;
+    const tPct = tLim > 0 ? Math.min(100, u.uploads.total / tLim * 100) : 0;
+    const tClass = tPct >= 100 ? ' full' : tPct >= 80 ? ' warn' : '';
+    let totalCell;
+    if (tLim === -1) {
+      totalCell = '<span class="text-sm">' + u.uploads.total + ' <span class="text-tx-3">/ ∞</span></span>';
+    } else {
+      totalCell = '<div class="text-sm">' + u.uploads.total + ' <span class="text-tx-3">/ ' + tLim + '</span></div>'
+        + '<div class="mt-1 h-1 w-22 rounded-sm bg-bd"><div class="quota-fill h-1 rounded-sm bg-brand transition-[width] [&.warn]:bg-amber [&.full]:bg-red' + tClass + '" style="width:' + tPct.toFixed(0) + '%"></div></div>';
+    }
+
+    const permsList = p ? [
+      p.canUpload ? '<span class="inline-flex items-center rounded-xs border border-green-r bg-green-g px-2 py-1 text-2xs font-semibold text-green">上传</span>' : '<span class="inline-flex items-center rounded-xs border border-bd bg-white/[.04] px-2 py-1 text-2xs font-semibold text-tx-3">禁止上传</span>',
+      p.canDelete ? '<span class="inline-flex items-center rounded-xs border border-green-r bg-green-g px-2 py-1 text-2xs font-semibold text-green">删除</span>' : '',
+      p.canEdit   ? '<span class="inline-flex items-center rounded-xs border border-green-r bg-green-g px-2 py-1 text-2xs font-semibold text-green">编辑</span>' : '',
+    ].filter(Boolean).join(' ') : '—';
+
+    return {
+      disabledBadge: disabledBadge,
+      statusDot: statusDot,
+      todayCell: todayCell,
+      totalCell: totalCell,
+      todayText: u.uploads.today + ' / ' + (dLim === -1 ? '∞' : dLim),
+      totalText: u.uploads.total + ' / ' + (tLim === -1 ? '∞' : tLim),
+      pages: u.pages,
+      pagesStyle: u.pages ? 'var(--tx)' : 'var(--tx-3)',
+      permsList: permsList,
+      created: u.createdAt ? timeAgo(u.createdAt) : '—'
+    };
+  }
+
+  function cardFromMember(u) {
+    const m = memberModel(u);
+    return mobCard({
+      title: esc(u.username),
+      badge: m.disabledBadge,
+      meta: mobMetaJoin([m.statusDot, '今日 ' + m.todayText, '累计 ' + m.totalText, m.pages + ' 页'])
+    });
   }
 
   // ── Utils ─────────────────────────────────────────────────────────────────────
@@ -4042,8 +4391,200 @@ export function renderAdminPage() {
   function fmtSizeParts(b) { if(b<1048576) return {val:(b/1024).toFixed(1),unit:'KB'}; if(b<1073741824) return {val:(b/1048576).toFixed(1),unit:'MB'}; return {val:(b/1073741824).toFixed(2),unit:'GB'}; }
   function copyProtoAddr(btn) { const url = btn.dataset.url; const pwd = btn.dataset.pwd; copyText(pwd ? '内容：' + url + '\\n密码：' + pwd : url, btn); }
   function formatExpiry(ts) { if(!ts) return '永久'; return new Date(ts).toLocaleDateString('zh-CN') + ' 到期'; }
+  // ── 移动端：底部 Tab / 动作 Sheet / 卡片（<768）────────────────────────────────
+  // 卡片与桌面表格同源：同一份接口数据、同一批动作函数，只是换了个壳。
+  let mobSheetActions = [];
+
+  function mobDots() {
+    return '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
+  }
+  function mobMetaJoin(parts) {
+    const arr = (parts || []).filter(v => v !== '' && v !== null && v !== undefined);
+    return arr.join('<span class="px-1 text-tx-3/60">·</span>');
+  }
+  // 卡片：标题（1–2 行截断）+ 徽章 / 元信息一行 / 右侧 ⋯（44×44 热区）
+  function mobCard(o) {
+    const btn = o.kind
+      ? '<button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm border-none bg-transparent text-tx-3 transition active:bg-bg-hover" aria-label="更多操作" onclick="mobOpenCard(' + jsStr(o.kind) + ',' + jsStr(o.key) + ',' + jsStr(o.extra || '') + ')">' + mobDots() + '</button>'
+      : '';
+    return '<div class="rounded-md border border-bd bg-bg-3 p-3">'
+      + '<div class="flex items-start gap-2">'
+      + (o.thumb ? '<div class="shrink-0">' + o.thumb + '</div>' : '')
+      + '<div class="min-w-0 flex-1">'
+      + '<div class="flex min-w-0 items-center gap-2"><div class="min-w-0 truncate text-sm font-semibold leading-5 text-tx">' + o.title + '</div>' + (o.badge || '') + '</div>'
+      + (o.meta ? '<div class="mt-1 flex flex-wrap items-center gap-y-1 text-xs leading-5 text-tx-3">' + o.meta + '</div>' : '')
+      + '</div>' + btn + '</div></div>';
+  }
+  // 访问日志：桌面表格与移动时间线卡片共用一份 model
+  function logModel(a) {
+    const t = new Date(a.ts);
+    return {
+      full: t.toLocaleString('zh-CN'),
+      day: t.toLocaleDateString('zh-CN'),
+      hm: t.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }),
+      ip: a.ip,
+      country: a.country,
+      city: [a.city, a.region].filter(x => x && x !== '—').join(' '),
+      org: a.org !== '—' && a.org ? a.org : ''
+    };
+  }
+  // 时间线卡片：左侧时间主线，右侧「IP」+ 一行「国家 · 城市 · ISP」
+  function cardFromLog(m) {
+    return mobTimeCard({
+      time: '<span class="block">' + esc(m.day) + '</span><span class="block text-tx-2">' + esc(m.hm) + '</span>',
+      title: '<span class="font-mono">' + esc(m.ip) + '</span>',
+      meta: mobMetaJoin([esc(m.country), esc(m.city), esc(m.org)])
+    });
+  }
+  function cardEmpty(text) {
+    return '<div class="rounded-md border border-bd bg-bg-3 p-6 text-center text-sm text-tx-3">' + esc(text) + '</div>';
+  }
+  // 仪表盘 Top10 三张表的卡片（模型来自 loadDashboard 里的 imgModel/pgModel/prModel）
+  function cardFromHomeImg(m, badge, origin) {
+    return mobCard({
+      kind: 'homeImg', key: m.key, badge: badge,
+      thumb: '<img class="h-9 w-9 rounded-xs border border-bd-2 object-cover" src="' + escAttr(origin + '/' + m.key) + '" loading="lazy" alt="">',
+      title: '<span class="font-mono">' + esc(m.key) + '</span>',
+      meta: mobMetaJoin(['总访问 ' + m.count, '最后 ' + m.last])
+    });
+  }
+  function cardFromHomePage(m, badge) {
+    return mobCard({
+      kind: 'homePage', key: m.slug, extra: m.title, badge: badge,
+      title: esc(m.title),
+      meta: mobMetaJoin(['<span class="font-mono">/p/' + esc(m.slug) + '</span>', '总访问 ' + m.count, '最后 ' + m.last])
+    });
+  }
+  function cardFromHomeProto(m, badge) {
+    return mobCard({
+      kind: 'homeProto', key: m.id, badge: badge,
+      extra: JSON.stringify({ t: m.title, u: m.previewUrl }),
+      title: esc(m.title),
+      meta: mobMetaJoin(['@' + esc(m.owner), '总访问 ' + m.count, '最后 ' + m.last])
+    });
+  }
+  // 后台页面管理卡片：模型来自 renderAdminPages 的 pgModelOf
+  function cardFromAdminPage(m) {
+    return mobCard({
+      kind: 'adminPage', key: m.slug, extra: m.title, badge: m.typeBadge,
+      title: esc(m.title),
+      meta: mobMetaJoin([
+        '<span class="font-mono">/p/' + esc(m.slug) + '</span>',
+        esc(m.projectName) + (m.groupName !== '--' ? ' · ' + esc(m.groupName) : ''),
+        m.isPublic ? '公开' : '私密',
+        m.updated
+      ])
+    });
+  }
+  // 原型管理卡片：模型来自 loadAdminProtos 的 protoModel
+  function cardFromAdminProto(m) {
+    return mobCard({
+      kind: 'adminProto', key: m.id, extra: m.previewUrl,
+      title: esc(m.title),
+      badge: m.badges,
+      meta: mobMetaJoin(['@' + esc(m.owner), m.files + ' 个文件', m.size, '访问 ' + m.visitText, m.updated])
+    });
+  }
+  // 回收站卡片：模型来自 renderTrash 的回收站行
+  function cardFromTrash(m) {
+    return mobCard({
+      kind: 'trash', key: m.kindKey, title: esc(m.title), badge: m.badge,
+      thumb: m.thumb,
+      meta: mobMetaJoin([m.sub, '删除 ' + m.deletedText, m.leftText, '归属 ' + esc(m.owner)])
+    });
+  }
+  // 时间线卡片：时间在左主线，右侧一行「操作者 · 动作 · 对象」+ 一行元信息
+  function mobTimeCard(o) {
+    return '<div class="flex gap-3 rounded-md border border-bd bg-bg-3 p-3">'
+      + '<div class="w-[76px] shrink-0 font-mono text-xs leading-5 text-tx-3">' + o.time + '</div>'
+      + '<div class="min-w-0 flex-1"><div class="break-words text-sm font-semibold leading-5 text-tx">' + o.title + '</div>'
+      + (o.meta ? '<div class="mt-1 break-words text-xs leading-5 text-tx-3">' + o.meta + '</div>' : '')
+      + '</div></div>';
+  }
+
+  function mobOpenSheet(title, actions) {
+    mobSheetActions = actions || [];
+    document.getElementById('mobSheetTitle').textContent = title || '操作';
+    const list = document.getElementById('mobSheetList');
+    if (!mobSheetActions.length) {
+      list.innerHTML = '<div class="px-3 py-6 text-center text-sm text-tx-3">没有可执行的操作</div>';
+    } else {
+      list.innerHTML = mobSheetActions.map(function (a, i) {
+        return '<button type="button" class="flex min-h-11 w-full items-center justify-between gap-2 rounded-sm border-none bg-transparent px-3 text-left text-md font-semibold transition active:bg-bg-hover ' + (a.danger ? 'text-red' : 'text-tx-2') + '" data-mobact="' + i + '">' + esc(a.label) + '</button>';
+      }).join('');
+    }
+    const sheet = document.getElementById('mobSheet');
+    if (!sheet.classList.contains('show')) {
+      sheet.classList.add('show');
+      lockScroll();          // 与 mobSheetClose 成对，重复打开不会叠加锁
+    }
+  }
+  function mobSheetClose() {
+    const el = document.getElementById('mobSheet');
+    if (!el.classList.contains('show')) return;
+    el.classList.remove('show');
+    unlockScroll();
+  }
+  // 「更多」Sheet：回收站 / 用户 / 成员 / 审计 / 设置 + 退出登录
+  function mobOpenMore() {
+    mobOpenSheet('更多', [
+      { label: '回收站', run: function () { switchSection('trash'); } },
+      { label: '用户管理', run: function () { switchSection('users'); } },
+      { label: '成员统计', run: function () { switchSection('members'); } },
+      { label: '审计日志', run: function () { switchSection('audit'); } },
+      { label: '系统设置', run: function () { switchSection('settings'); } },
+      { label: '退出登录', danger: true, run: function () { document.getElementById('logoutBtn').click(); } }
+    ]);
+  }
+  document.getElementById('mobSheetClose').addEventListener('click', mobSheetClose);
+  document.getElementById('mobSheetList').addEventListener('click', function (e) {
+    const b = e.target.closest('[data-mobact]');
+    if (!b) return;
+    const a = mobSheetActions[Number(b.getAttribute('data-mobact'))];
+    if (!a) return;
+    mobSheetClose();
+    if (typeof a.run === 'function') a.run();
+  });
+
+  // 卡片「⋯」的动作表：与桌面行内按钮一一对应（同一个全局函数、同一套 confirm）
+  function mobOpenCard(kind, key, extra) {
+    const acts = [];
+    if (kind === 'homeImg') {
+      acts.push({ label: '访问统计', run: function () { openStatsModal(key); } });
+    } else if (kind === 'homePage') {
+      acts.push({ label: '访问统计', run: function () { openPageStatsModal(key, extra || key); } });
+    } else if (kind === 'homeProto') {
+      // extra 是 {t: 标题, u: 预览地址} 的 JSON，避免把带密码的地址塞两遍
+      let pm = {};
+      try { pm = JSON.parse(extra || '{}') || {}; } catch (err) { pm = {}; }
+      const purl = pm.u || (location.origin + '/proto/' + key + '/');
+      acts.push({ label: '预览', run: function () { window.open(purl, '_blank'); } });
+      acts.push({ label: '复制地址', run: function () { copyText(purl); } });
+      acts.push({ label: '访问统计', run: function () { openProtoStatsModal(key, pm.t || key); } });
+    } else if (kind === 'user') {
+      acts.push({ label: '编辑', run: function () { openEditUser(key); } });
+      acts.push({ label: '删除', danger: true, run: function () { deleteUser(key); } });
+    } else if (kind === 'adminPage') {
+      acts.push({ label: '预览', run: function () { window.open('/p/' + key, '_blank'); } });
+      acts.push({ label: '编辑', run: function () { adminEditPage(key); } });
+      acts.push({ label: '访问统计', run: function () { openPageStatsModal(key, key); } });
+      acts.push({ label: '删除', danger: true, run: function () { adminDeletePage(key); } });
+    } else if (kind === 'adminProto') {
+      acts.push({ label: '预览', run: function () { window.open(extra || (location.origin + '/proto/' + key + '/'), '_blank'); } });
+      acts.push({ label: '删除', danger: true, run: function () { adminDeleteProto(key); } });
+    } else if (kind === 'trash') {
+      const sep = key.indexOf('|');
+      const t = key.slice(0, sep), id = key.slice(sep + 1);
+      acts.push({ label: '恢复', run: function () { window.adminRestoreTrash(t, id); } });
+      acts.push({ label: '彻底删除', danger: true, run: function () { window.adminPurgeTrash(t, id); } });
+    }
+    mobOpenSheet(extra && kind === 'adminPage' ? '页面操作' : '操作', acts);
+  }
+
   document.addEventListener('keydown', e => {
     if (e.key==='Escape') {
+      mobSheetClose();
+      closeSidebar();
       document.getElementById('lightbox').classList.remove('show');
       document.getElementById('statsModal').classList.remove('show');
       document.getElementById('pageStatsModal').classList.remove('show');

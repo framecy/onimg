@@ -80,6 +80,19 @@ describe('移动端契约：无障碍', () => {
   });
 });
 
+describe('移动端契约：后台外壳', () => {
+  test('后台底栏与前台同一胶囊类，不再贴边通栏', () => {
+    expect(admin).toMatch(/<nav class="mob-tabbar" id="mobTabBar"/);
+    expect(admin).not.toMatch(/id="mobTabBar"[^>]*\bbottom-0\b/);
+    expect((admin.match(/mob-tab tab/g) || []).length).toBe(5);
+  });
+
+  test('切换区块时同步 aria-current', () => {
+    expect(admin).toMatch(/function mobSyncTabs/);
+    expect(admin).toMatch(/aria-current.*'page'/);
+  });
+});
+
 describe('移动端契约：悬浮胶囊底栏', () => {
   test('几何：左右 12、距底 12 + 安全区、高 60、圆角 = 高度一半', () => {
     expect(css).toMatch(/\.mob-tabbar\s*\{[^}]*left:\s*12px/);

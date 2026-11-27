@@ -319,6 +319,20 @@ select {
 }
 
 /* ─────────────────────────────────────────────────────────────
+   减少动效（docs/mobile-design.md J3 / §A3）
+   系统开启「减弱动态效果」时关掉所有过渡与动画：抽屉、弹层、Toast、底栏收起都不再位移。
+   用 0.01ms 而不是 0 —— 有些 CSS 依赖 transitionend 事件，时长为 0 时事件不触发。
+   ───────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────
    移动端基础层（< 768px）
    规格：docs/mobile-design.md §5 / docs/mobile-dev-plan.md T0.1
    此段刻意「未分层」——裸 CSS 优先级高于 utilities 层，用来一次性压过
