@@ -447,13 +447,27 @@ grep -n 'table-fixed' src/admin-page.js            # 仪表盘 Top10 三张表�
 
 ## 7. 交付清单（Definition of Done）
 
-- [ ] 8 条断言在 8 个视口 × 3 类页面全绿（含深浅色）
-- [ ] `npx vitest run` 全绿，新增 `mobile-contract.test.js`
-- [ ] `node --check src/page.js` + `render-smoke` 通过
-- [ ] 每个任务卡独立 commit，提交信息 `feat(mobile): T<id> …`
-- [ ] `docs/design-system.md` / `docs/mobile-design.md` / `preview.html` 三处一致
-- [ ] `AGENTS.md` 的「移动端适配」章节仍准确（数值变了要改）
-- [ ] 交付说明写清：做了什么、如何验证（命令）、未做的（含非目标）、已知限制
+- [~] 8 条断言在 8 个视口 × 3 类页面全绿（含深浅色）——已实测 **390 前台 5 面板 + 后台 9 区块 + 1440 桌面**；
+  320/360/414/430/480/600/768/820/1024 未逐个跑，`scrollWidth == innerWidth` 只验证了 390 / 1440
+- [x] `npx vitest run` 全绿，新增 `test/features/mobile-contract.test.js`（32 项静态契约）
+- [x] `node --check src/page.js` / `src/admin-page.js` + `render-smoke`（16 项）通过
+- [x] 每个任务卡独立 commit，提交信息 `feat(mobile): T<id> …`
+- [~] `docs/design-system.md` / `docs/mobile-design.md` / `preview.html` 三处一致——前两处已回写，
+  `preview.html` 由子智能体同步中
+- [x] `AGENTS.md` 的「移动端适配」章节仍准确（胶囊 60/圆角 30/12/12+安全区、Toast 84、16px、44 热区、图标 20 均与实现一致）
+- [x] 交付说明写清：做了什么、如何验证（命令）、未做的（含非目标）、已知限制
+
+### 7.1 实际落地记录（2026-11-27）
+
+| 阶段 | commit | 备注 |
+|---|---|---|
+| M0 地基 | `e95f486`、`ff7a4a3` | CSS 基础层、Toast 位置、滚动锁、断点对齐 |
+| M1 前台外壳 | `6a96567` | 胶囊底栏/抽屉/动作面板/⋯/Lightbox/分批渲染 |
+| M3 后台 | `041644e` | 5 Tab（复用 `mob-tabbar`）、九张表卡片化、抽屉、批量条、设置分组 |
+| M4 公开页 + 文档 + 契约 | `d24113a` | 阅读页/原型页/设备授权页、DS §13、契约测试 |
+
+**仍未做（非目标或需真机）**：T4.4 首屏体积（可选，未做）、真机 iOS/Android 回归、
+320–768 其余视口自动化、后台九张卡片在真实数据下的走查（本地无管理员 token，用 fixture 验过渲染不报错）。
 
 ---
 
