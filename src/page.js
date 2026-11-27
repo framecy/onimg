@@ -223,7 +223,7 @@ export function renderPage(env = {}) {
     </div>
   </div>
 
-  <main class="mx-auto w-full max-w-[1600px] px-4 pt-4 pb-12 sm:px-5 md:px-6 md:pt-8 lg:px-8">
+  <main class="mx-auto w-full max-w-[1600px] px-4 pt-4 pb-12 mob:px-5 md:px-6 md:pt-8 lg:px-8">
     <!-- Public Gallery -->
     <div class="panel active hidden [&.active]:block" id="panel-gallery-pub">
       <div class="page-header flex flex-wrap items-end gap-3 border-b border-bd mb-6 gap-4 pb-4 md:mb-8 md:pb-6">
@@ -425,7 +425,7 @@ export function renderPage(env = {}) {
     </div>
   </main>
   <footer class="border-t border-bd">
-    <div class="mx-auto flex w-full max-w-[1600px] flex-wrap items-center gap-3 px-4 py-4 text-xs font-medium text-tx-3 sm:px-5 md:px-6 lg:px-8">
+    <div class="mx-auto flex w-full max-w-[1600px] flex-wrap items-center gap-3 px-4 py-4 text-xs font-medium text-tx-3 mob:px-5 md:px-6 lg:px-8">
       <span>图片存储于</span>
       ${footerNotes(env)}
     </div>
@@ -762,7 +762,7 @@ export function renderPage(env = {}) {
   </div>
 </div>
 
-<div class="toast fixed bottom-20 md:bottom-6 left-1/2 z-[70] -translate-x-1/2 translate-y-20 w-max max-w-[calc(100vw-32px)] whitespace-normal break-words text-center rounded-sm border border-bd-2 bg-bg-3 px-4 py-2 font-sans text-sm font-medium text-tx shadow-sm transition-transform duration-300 ease-[cubic-bezier(.34,1.56,.64,1)] [&.show]:translate-y-0 [&.t-success]:border-green-r [&.t-success]:text-green [&.t-warn]:border-amber-r [&.t-warn]:text-amber [&.t-error]:border-red-r [&.t-error]:text-red" id="toast"></div>
+<div class="toast fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-6 left-1/2 z-[70] -translate-x-1/2 translate-y-20 w-max max-w-[calc(100vw-32px)] whitespace-normal break-words text-center rounded-sm border border-bd-2 bg-bg-3 px-4 py-2 font-sans text-sm font-medium text-tx shadow-sm transition-transform duration-300 ease-[cubic-bezier(.34,1.56,.64,1)] [&.show]:translate-y-0 [&.t-success]:border-green-r [&.t-success]:text-green [&.t-warn]:border-amber-r [&.t-warn]:text-amber [&.t-error]:border-red-r [&.t-error]:text-red" id="toast"></div>
 
 <script>
   ${PROTO_ENGINE_JS}

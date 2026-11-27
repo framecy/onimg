@@ -22,7 +22,7 @@
 
 export const CLIENT_SHARED_JS = `
   // ── shared/client ── 由 src/ui/client/shared.js 注入，前后台共用，改这里两边一起变
-  var TOAST_BASE = 'fixed bottom-20 md:bottom-6 left-1/2 z-[70] -translate-x-1/2 translate-y-20 w-max max-w-[calc(100vw-32px)] whitespace-normal break-words text-center rounded-sm border border-bd-2 bg-bg-3 px-4 py-2 font-sans text-sm font-medium text-tx shadow-sm transition-transform duration-300 ease-[cubic-bezier(.34,1.56,.64,1)] [&.show]:translate-y-0 [&.t-success]:border-green-r [&.t-success]:text-green [&.t-warn]:border-amber-r [&.t-warn]:text-amber [&.t-error]:border-red-r [&.t-error]:text-red';
+  var TOAST_BASE = 'fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-6 left-1/2 z-[70] -translate-x-1/2 translate-y-20 w-max max-w-[calc(100vw-32px)] whitespace-normal break-words text-center rounded-sm border border-bd-2 bg-bg-3 px-4 py-2 font-sans text-sm font-medium text-tx shadow-sm transition-transform duration-300 ease-[cubic-bezier(.34,1.56,.64,1)] [&.show]:translate-y-0 [&.t-success]:border-green-r [&.t-success]:text-green [&.t-warn]:border-amber-r [&.t-warn]:text-amber [&.t-error]:border-red-r [&.t-error]:text-red';
   var COPY_MARK = '<svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3,8 6.5,12 13,4"/></svg>';
 
   // ── 转义三件套 ────────────────────────────────────────────────────────────
@@ -105,6 +105,26 @@ export const CLIENT_SHARED_JS = `
     });
   }
   var cp = copyText;
+
+  // ── 滚动锁（弹层/抽屉共用） ───────────────────────────────────────────────
+  // 移动端弹层打开时把 body 固定住，避免背后页面跟手滚动；关闭后还原到原位置。
+  // 用引用计数：嵌套/连开两层弹层时，关掉内层不会提前解锁外层。
+  var _lockY = 0, _lockN = 0;
+  function lockScroll() {
+    if (_lockN++ > 0) return;
+    _lockY = window.scrollY || 0;
+    document.body.style.position = 'fixed';
+    document.body.style.top = '-' + _lockY + 'px';
+    document.body.style.width = '100%';
+  }
+  function unlockScroll() {
+    if (--_lockN > 0) return;
+    _lockN = 0;
+    document.body.style.position = '';
+    document.body.style.top = '';
+    document.body.style.width = '';
+    window.scrollTo(0, _lockY);
+  }
 
   // ── Toast ─────────────────────────────────────────────────────────────────
   function toast(msg, type) {

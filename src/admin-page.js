@@ -218,7 +218,7 @@ export function renderAdminPage() {
     <div class="flex-1 min-w-0 bg-bg ml-0 md:ml-60">
 
       <!-- ── Dashboard ── -->
-      <div class="section active hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block sm:px-5 md:px-6 md:pt-8 lg:px-8" id="section-dashboard">
+      <div class="section active hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block mob:px-5 md:px-6 md:pt-8 lg:px-8" id="section-dashboard">
         <div class="page-header border-b border-bd mb-6 pb-4 md:mb-8 md:pb-6">
           <div class="text-xl font-extrabold tracking-[-.03em] text-tx mb-2 md:text-2xl">概览</div>
           <div class="text-sm font-medium text-tx-3">存储用量与访问统计</div>
@@ -482,7 +482,7 @@ export function renderAdminPage() {
       </div>
 
       <!-- ── Images ── -->
-      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block sm:px-5 md:px-6 md:pt-8 lg:px-8" id="section-images">
+      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block mob:px-5 md:px-6 md:pt-8 lg:px-8" id="section-images">
         <div class="page-header border-b border-bd mb-6 pb-4 md:mb-8 md:pb-6">
           <div class="text-xl font-extrabold tracking-[-.03em] text-tx mb-2 md:text-2xl">图库管理</div>
           <div class="text-sm font-medium text-tx-3">查看、删除图片及访问统计</div>
@@ -524,7 +524,7 @@ export function renderAdminPage() {
       <!-- 回收站（管理端视角：所有用户）。数据走用户端同一套 /api/trash，
            后端已认 admin token 并按角色决定范围（trash.js 的 resolveActor），
            所以这里不再复制一份接口，只是换了个管理视图。 -->
-      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block sm:px-5 md:px-6 md:pt-8 lg:px-8" id="section-trash">
+      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block mob:px-5 md:px-6 md:pt-8 lg:px-8" id="section-trash">
         <div class="page-header border-b border-bd mb-6 pb-4 md:mb-8 md:pb-6">
           <div class="text-xl font-extrabold tracking-[-.03em] text-tx mb-2 md:text-2xl">回收站</div>
           <div class="text-sm font-medium text-tx-3">删除的图片与原型保留 30 天，可按用户查看、恢复或彻底删除</div>
@@ -548,7 +548,7 @@ export function renderAdminPage() {
       </div>
 
       <!-- ── Users ── -->
-      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block sm:px-5 md:px-6 md:pt-8 lg:px-8" id="section-users">
+      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block mob:px-5 md:px-6 md:pt-8 lg:px-8" id="section-users">
         <div class="page-header border-b border-bd mb-6 pb-4 md:mb-8 md:pb-6">
           <div class="text-xl font-extrabold tracking-[-.03em] text-tx mb-2 md:text-2xl">用户管理</div>
           <div class="text-sm font-medium text-tx-3">创建账号并设置上传权限</div>
@@ -567,7 +567,7 @@ export function renderAdminPage() {
       </div>
 
       <!-- ── Pages ── -->
-      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block sm:px-5 md:px-6 md:pt-8 lg:px-8" id="section-pages">
+      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block mob:px-5 md:px-6 md:pt-8 lg:px-8" id="section-pages">
         <div class="page-header border-b border-bd mb-6 pb-4 md:mb-8 md:pb-6">
           <div class="text-xl font-extrabold tracking-[-.03em] text-tx mb-2 md:text-2xl">页面管理</div>
           <div class="text-sm font-medium text-tx-3">托管的 MD / HTML 文档</div>
@@ -619,7 +619,7 @@ export function renderAdminPage() {
       </div>
 
       <!-- ── Protos ── -->
-      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block sm:px-5 md:px-6 md:pt-8 lg:px-8" id="section-protos">
+      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block mob:px-5 md:px-6 md:pt-8 lg:px-8" id="section-protos">
         <div class="page-header border-b border-bd mb-6 pb-4 md:mb-8 md:pb-6">
           <div class="text-xl font-extrabold tracking-[-.03em] text-tx mb-2 md:text-2xl">原型管理</div>
           <div class="text-sm font-medium text-tx-3">AxureRP / HTML 原型文件托管</div>
@@ -632,7 +632,7 @@ export function renderAdminPage() {
           <div class="min-w-[20px] flex-1"></div>
           <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" id="refreshAdminProtos"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.65 4.35A6 6 0 1 0 14 8"/><polyline points="13.5,1.5 13.5,4.5 10.5,4.5"/></svg>刷新</button>
         </div>
-        <div class="table-wrap overflow-hidden rounded-md border border-bd bg-bg-3">
+        <div class="table-wrap overflow-x-auto rounded-md border border-bd bg-bg-3">
           <table class="data-table w-full border-collapse text-sm [&_th]:whitespace-nowrap [&_th]:border-b [&_th]:border-bd-2 [&_th]:bg-bg-2 [&_th]:px-3 [&_th]:h-10 [&_th]:py-2 [&_th]:text-left [&_th]:text-2xs [&_th]:font-bold [&_th]:uppercase [&_th]:tracking-[.11em] [&_th]:text-tx-2 [&_td]:border-b [&_td]:border-bd [&_td]:px-3 [&_td]:py-2 [&_td]:align-middle [&_td]:text-tx [&_tr:last-child_td]:border-b-0 [&_tbody_tr:hover_td]:bg-bg-hover">
             <thead><tr><th>名称</th><th>作者</th><th>文件数</th><th>大小</th><th>密码</th><th>版本</th><th>访问</th><th>上传时间</th><th>更新时间</th><th></th></tr></thead>
             <tbody id="adminProtosBody"><tr><td colspan="10" class="text-center text-tx-3 p-6">加载中…</td></tr></tbody>
@@ -642,7 +642,7 @@ export function renderAdminPage() {
       </div>
 
       <!-- ── Members ── -->
-      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block sm:px-5 md:px-6 md:pt-8 lg:px-8" id="section-members">
+      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block mob:px-5 md:px-6 md:pt-8 lg:px-8" id="section-members">
         <div class="page-header border-b border-bd mb-6 pb-4 md:mb-8 md:pb-6">
           <div class="text-xl font-extrabold tracking-[-.03em] text-tx mb-2 md:text-2xl">成员统计</div>
           <div class="text-sm font-medium text-tx-3">成员账号的详细上传与配额数据</div>
@@ -658,7 +658,7 @@ export function renderAdminPage() {
           <div class="min-w-[20px] flex-1"></div>
           <button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" onclick="loadMemberStats()"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.65 4.35A6 6 0 1 0 14 8"/><polyline points="13.5,1.5 13.5,4.5 10.5,4.5"/></svg>刷新</button>
         </div>
-        <div class="table-wrap overflow-hidden rounded-md border border-bd bg-bg-3">
+        <div class="table-wrap overflow-x-auto rounded-md border border-bd bg-bg-3">
           <table class="data-table w-full border-collapse text-sm [&_th]:whitespace-nowrap [&_th]:border-b [&_th]:border-bd-2 [&_th]:bg-bg-2 [&_th]:px-3 [&_th]:h-10 [&_th]:py-2 [&_th]:text-left [&_th]:text-2xs [&_th]:font-bold [&_th]:uppercase [&_th]:tracking-[.11em] [&_th]:text-tx-2 [&_td]:border-b [&_td]:border-bd [&_td]:px-3 [&_td]:py-2 [&_td]:align-middle [&_td]:text-tx [&_tr:last-child_td]:border-b-0 [&_tbody_tr:hover_td]:bg-bg-hover">
             <thead><tr>
               <th class="cursor-pointer select-none hover:text-tx-2" onclick="memberSort('name')">用户名</th>
@@ -675,7 +675,7 @@ export function renderAdminPage() {
       </div>
 
       <!-- ── Audit Log ── -->
-      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block sm:px-5 md:px-6 md:pt-8 lg:px-8" id="section-audit">
+      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block mob:px-5 md:px-6 md:pt-8 lg:px-8" id="section-audit">
         <div class="page-header border-b border-bd mb-6 pb-4 md:mb-8 md:pb-6">
           <div class="text-xl font-extrabold tracking-[-.03em] text-tx mb-2 md:text-2xl">审计日志</div>
           <div class="text-sm font-medium text-tx-3">登录、删除、用户与配置变更等敏感操作记录（保留 92 天）</div>
@@ -729,7 +729,7 @@ export function renderAdminPage() {
       </div>
 
       <!-- ── Settings ── -->
-      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block sm:px-5 md:px-6 md:pt-8 lg:px-8" id="section-settings">
+      <div class="section hidden mx-auto w-full max-w-[1600px] px-4 pt-16 pb-12 [&.active]:block mob:px-5 md:px-6 md:pt-8 lg:px-8" id="section-settings">
         <div class="page-header border-b border-bd mb-6 pb-4 md:mb-8 md:pb-6">
           <div class="text-xl font-extrabold tracking-[-.03em] text-tx mb-2 md:text-2xl">系统设置</div>
           <div class="text-sm font-medium text-tx-3">上传限制与文件类型配置</div>
@@ -1090,7 +1090,7 @@ export function renderAdminPage() {
   </div>
 </div>
 
-<div class="toast fixed bottom-20 md:bottom-6 left-1/2 z-[70] -translate-x-1/2 translate-y-20 w-max max-w-[calc(100vw-32px)] whitespace-normal break-words text-center rounded-sm border border-bd-2 bg-bg-3 px-4 py-2 font-sans text-sm font-medium text-tx shadow-sm transition-transform duration-300 ease-[cubic-bezier(.34,1.56,.64,1)] [&.show]:translate-y-0 [&.t-success]:border-green-r [&.t-success]:text-green [&.t-warn]:border-amber-r [&.t-warn]:text-amber [&.t-error]:border-red-r [&.t-error]:text-red" id="toast"></div>
+<div class="toast fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-6 left-1/2 z-[70] -translate-x-1/2 translate-y-20 w-max max-w-[calc(100vw-32px)] whitespace-normal break-words text-center rounded-sm border border-bd-2 bg-bg-3 px-4 py-2 font-sans text-sm font-medium text-tx shadow-sm transition-transform duration-300 ease-[cubic-bezier(.34,1.56,.64,1)] [&.show]:translate-y-0 [&.t-success]:border-green-r [&.t-success]:text-green [&.t-warn]:border-amber-r [&.t-warn]:text-amber [&.t-error]:border-red-r [&.t-error]:text-red" id="toast"></div>
 
 <script>
   ${CLIENT_SHARED_JS}
