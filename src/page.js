@@ -3487,6 +3487,31 @@ export function renderPage(env = {}) {
     }
   }
 
+  // ZIP 文件名 / 文件夹名 → 默认原型名。去掉 .zip 扩展名与首尾空白；
+  // 只剩一串空白或点（如 ".zip"、". . ."）时返回空串，由调用方决定回退。
+  //
+  // ⚠️ 不用正则字面量，也不用带反斜杠的字符串：本文件的整体 HTML 是
+  // Node 端模板字符串，产物里的反斜杠会被吃掉一层（见 AGENTS.md 的
+  // 「字符串里的反斜杠会被吃掉」），正则里的转义会因此变形，而 Node 端
+  // 毫无察觉。一律用码点构造：BS 取下反斜杠，用 indexOf 切路径，
+  // 用 endsWith 去扩展名。
+  var _EXT_ZIP = '.zip';
+  function protoNameFromZip(fileName) {
+    var base = String(fileName || '');
+    var BS = String.fromCharCode(92);
+    var vi = base.lastIndexOf(BS); if (vi >= 0) base = base.slice(vi + 1);
+    var si = base.lastIndexOf('/');  if (si >= 0) base = base.slice(si + 1);
+    if (base.toLowerCase().endsWith(_EXT_ZIP)) base = base.slice(0, -_EXT_ZIP.length);
+    base = base.trim();
+    // 过滤「只剩点缀」的名字（"."、"..."），它们当标题毫无意义
+    var meaningful = false;
+    for (var i = 0; i < base.length; i++) {
+      var c = base.charCodeAt(i);
+      if (c !== 32 && c !== 46 && c !== 9) { meaningful = true; break; }
+    }
+    return meaningful ? base : '';
+  }
+
   function setProtoFolder(map, name, total) {
     const count = Object.keys(map).length;
     if (!count) { document.getElementById('protoErr').textContent = '文件夹为空'; return; }
@@ -3495,7 +3520,10 @@ export function renderPage(env = {}) {
     protoDropZone.querySelector('p').textContent = name + '/ (' + count + ' 个文件 · ' + fmtSize(total) + ')';
     document.getElementById('protoErr').textContent = '';
     document.getElementById('protoUploadBtn').disabled = !token;
-    if (!document.getElementById('protoTitle').value) document.getElementById('protoTitle').value = name;
+    // 只在用户还没填名称时回填，不覆盖手输的名字。判断用 trim：
+    // 名称框里只剩空格时也该回填（原来的 !value 判断会把它当成已填）。
+    const titleEl = document.getElementById('protoTitle');
+    if (!titleEl.value.trim()) titleEl.value = protoNameFromZip(name) || name;
   }
 
   function setProtoFile(f) {
@@ -3504,6 +3532,10 @@ export function renderPage(env = {}) {
     protoDropZone.querySelector('p').textContent = f.name + ' (' + fmtSize(f.size) + ')';
     document.getElementById('protoErr').textContent = '';
     document.getElementById('protoUploadBtn').disabled = !token;
+    // 与 setProtoFolder 一致：只在用户还没填名称时回填，不覆盖手输的名字。
+    // 历史缺失点：只选 ZIP 时名称一直留空，上传后标题变成「未命名原型」。
+    const titleEl = document.getElementById('protoTitle');
+    if (!titleEl.value.trim()) titleEl.value = protoNameFromZip(f.name);
     protoFileInput.value = '';
   }
 
