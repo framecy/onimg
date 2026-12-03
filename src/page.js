@@ -2317,21 +2317,29 @@ export function renderPage(env = {}) {
       html += '<div class="text-xs font-bold text-tx-2 uppercase tracking-[.1em] mt-1 mb-2">图片 (' + images.length + ')</div>';
       html += '<div class="grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fill,minmax(200px,1fr))] md:gap-5 mb-4">' + images.map(it => {
         const url = location.origin + '/' + it.key;
+        // onclick 里用 jsStr() 拼参数：它自带引号，不要再手写 ''，否则属性里会多一个引号，
+        // 浏览器解析出语法错误 → 按钮点了完全没反应（线上「恢复 / 彻底删除」曾经都是这样）。
+        const keyJs = jsStr(encodeURIComponent(it.key));
+        const restoreCall = 'restoreTrash(' + jsStr('image') + ',' + keyJs + ')';
+        const purgeCall = 'purgeTrash(' + jsStr('image') + ',' + keyJs + ')';
         return '<div class="gitem relative overflow-hidden rounded-md border border-transparent bg-bg-3 shadow-[0_0_0_1px_var(--color-bd)] transition hover:border-bd-2 hover:shadow-sm"><img class="block h-auto w-full aspect-square cursor-pointer bg-bg-2 object-cover" src="' + url + '" loading="lazy" onload="this.classList.add(\\'loaded\\')">' +
           '<div class="px-3 py-2"><div class="truncate font-mono text-xs font-medium text-tx-2">' + esc(it.key) + '</div>' +
           '<div class="text-2xs text-tx-3 mt-1">' + trashDaysLeft(it.deletedAt, retentionDays) + '</div>' +
-          '<div class="mt-2 flex gap-1"><button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx !px-2 !py-1" onclick="restoreTrash(\\'image\\',\' + jsStr(encodeURIComponent(it.key)) + '\\')">恢复</button>' +
-          '<button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-red-r bg-red-g px-3 py-2 text-sm font-semibold leading-tight text-red transition hover:bg-red-r !px-2 !py-1" onclick="purgeTrash(\\'image\\',\' + jsStr(encodeURIComponent(it.key)) + '\\')">彻底删除</button></div></div></div>';
+          '<div class="mt-2 flex gap-1"><button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx !px-2 !py-1" onclick="' + restoreCall + '">恢复</button>' +
+          '<button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-red-r bg-red-g px-3 py-2 text-sm font-semibold leading-tight text-red transition hover:bg-red-r !px-2 !py-1" onclick="' + purgeCall + '">彻底删除</button></div></div></div>';
       }).join('') + '</div>';
     }
     if (protos.length) {
       html += '<div class="text-xs font-bold text-tx-2 uppercase tracking-[.1em] mt-1 mb-2">原型 (' + protos.length + ')</div>';
-      html += '<div class="flex flex-col gap-2">' + protos.map(p =>
-        '<div class="flex items-center gap-3 rounded-md border border-bd bg-bg-3 px-4 py-3 transition hover:border-bd-2 hover:bg-bg-4"><div class="min-w-0 flex-1"><div class="text-lg font-semibold text-tx">' + esc(p.title || p.protoId) + '</div>' +
+      html += '<div class="flex flex-col gap-2">' + protos.map(p => {
+        const idJs = jsStr(p.protoId);
+        const restoreCall = 'restoreTrash(' + jsStr('proto') + ',' + idJs + ')';
+        const purgeCall = 'purgeTrash(' + jsStr('proto') + ',' + idJs + ')';
+        return '<div class="flex items-center gap-3 rounded-md border border-bd bg-bg-3 px-4 py-3 transition hover:border-bd-2 hover:bg-bg-4"><div class="min-w-0 flex-1"><div class="text-lg font-semibold text-tx">' + esc(p.title || p.protoId) + '</div>' +
         '<div class="mt-1 text-xs font-medium text-tx-3">' + (p.fileCount ?? '—') + ' 文件 · ' + fmtSize(p.totalSize || 0) + ' · ' + trashDaysLeft(p.deletedAt, retentionDays) + '</div></div>' +
-        '<button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" onclick="restoreTrash(\\'proto\\',\' + jsStr(p.protoId) + '\\')">恢复</button>' +
-        '<button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-red-r bg-red-g px-3 py-2 text-sm font-semibold leading-tight text-red transition hover:bg-red-r" onclick="purgeTrash(\\'proto\\',\' + jsStr(p.protoId) + '\\')">彻底删除</button></div>'
-      ).join('') + '</div>';
+        '<button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" onclick="' + restoreCall + '">恢复</button>' +
+        '<button class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-red-r bg-red-g px-3 py-2 text-sm font-semibold leading-tight text-red transition hover:bg-red-r" onclick="' + purgeCall + '">彻底删除</button></div>';
+      }).join('') + '</div>';
     }
     body.innerHTML = html;
   }
