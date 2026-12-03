@@ -49,22 +49,65 @@ function detectEntryPoint(paths) {
   return null;
 }
 
-// Strip common top-level wrapper folder if all paths share one
-function stripTopFolder(files) {
-  const paths = Object.keys(files);
-  if (!paths.length) return files;
-  // Find common prefix segment
-  const first = paths[0].split('/')[0];
-  if (paths.every(p => p.startsWith(first + '/'))) {
-    const stripped = {};
-    for (const [p, data] of Object.entries(files)) {
-      stripped[p.slice(first.length + 1)] = data;
-    }
-    return stripped;
-  }
-  return files;
+/**
+ * 反复剥掉「所有文件共有的顶层目录」，直到剥到根上（入口层）为止。
+ *
+ * 单剥一层是不够的：把导出目录再打一次包会得到 `out/MyProto/index.html`
+ * 这种双层结构，剥一层后剩下 `MyProto/index.html`，入口就被识别到子目录里，
+ * 根地址 302 过去落到子目录页面，页面内 `../`、`resources/` 之类的相对路径
+ * 整体错位，表现为「打开是空的 / 目录层级不对」。
+ *
+ * 剥的终止条件不是「没有共同顶层」而是「当前层已经是入口层」：
+ *   1. 根级直接有 .html            → 停（已经是入口层）
+ *   2. 否则若能剥掉共同顶层        → 剥一层，回到 1
+ *   3. 都不满足                    → 停，交给 detectEntryPoint 判失败或深层兜底
+ * 最多剥 MAX_STRIP_LEVELS 层，防止异常路径（如 `a/a/a/.../index.html`）扫太久。
+ *
+ * 与浏览器端 src/proto-upload-engine.js 的 _protoStripToEntry 保持同一规则，
+ * 两边不一致就会出现「前端算出的 entryPoint 和最终落盘结构对不上」。
+ */
+const MAX_STRIP_LEVELS = 4;
+
+function hasRootHtml(paths) {
+  return paths.some(p => !p.includes('/') && p.toLowerCase().endsWith('.html'));
 }
 
+function stripToEntryLevel(files) {
+  let out = files;
+  for (let level = 0; level < MAX_STRIP_LEVELS; level++) {
+    const paths = Object.keys(out);
+    if (!paths.length) break;
+    if (hasRootHtml(paths)) break;                      // 已到入口层
+    const first = paths[0].split('/')[0];
+    if (!paths.every(p => p.startsWith(first + '/'))) break;  // 没有共同顶层，剥不动
+    const stripped = {};
+    for (const [p, data] of Object.entries(out)) stripped[p.slice(first.length + 1)] = data;
+    out = stripped;
+  }
+  return out;
+}
+
+/**
+ * 算出「入口层前缀」：需要剥掉的目录层级，形如 `out/MyProto/`（不含时为空串）。
+ *
+ * 分片通道（init → files → finalize）的 R2 键由客户端在 files 阶段逐个决定，
+ * finalize 没法再回头改键。所以这里单独暴露「该剥几层」，让 finalize 能校验
+ * 上报的路径与入口是否自洽：客户端若忘了剥，直接判失败，而不是写进一个
+ * 指向 `out/MyProto/index.html` 的 entryPoint = `index.html`（打开必 404）。
+ */
+function entryLevelPrefix(paths) {
+  const list = Array.isArray(paths) ? paths : [];
+  if (!list.length || hasRootHtml(list)) return '';
+  let prefix = '';
+  for (let level = 0; level < MAX_STRIP_LEVELS; level++) {
+    const rest = list.map(p => p.slice(prefix.length));
+    if (hasRootHtml(rest)) break;
+    const first = rest[0].split('/')[0];
+    if (!rest.every(p => p.startsWith(first + '/'))) break;
+    prefix += first + '/';
+  }
+  return prefix;
+}
 
 /**
  * 路径里是否存在**真正的** `..` 段（目录穿越）。
@@ -218,8 +261,8 @@ export async function handleProtoUpload(request, env, owner) {
   const fixedFiles = {};
   for (const [p, data] of Object.entries(rawFiles)) fixedFiles[fixZipEncoding(p)] = data;
 
-  // Strip wrapper folder if present
-  const files = stripTopFolder(fixedFiles);
+  // Strip wrapper folders: 剥到出现根级 .html 为止（双层目录也能落平到入口层）
+  const files = stripToEntryLevel(fixedFiles);
 
   // Security: filter dangerous paths
   const safePaths = Object.keys(files).filter(p => {
@@ -386,7 +429,7 @@ export async function handleProtoUploadInit(request, env, owner) {
   try { body = await request.json(); } catch { return Response.json({ error: 'Invalid JSON' }, { status: 400 }); }
 
   const { title, password, protoId: existingId, entryPoint, totalSize } = body;
-  if (!entryPoint) return Response.json({ error: '未找到入口文件（start.html 或 index.html）' }, { status: 400 });
+  if (!entryPoint) return Response.json({ error: '未找到入口文件：ZIP 根目录需要有 index.html 或 start.html（嵌套过深或没有入口页的包无法托管）' }, { status: 400 });
 
   // Update mode: verify ownership
   if (existingId) {
@@ -514,6 +557,19 @@ export async function handleProtoFinalize(request, env, owner) {
   // 官方客户端自己会先过滤，但服务端不能只依赖调用方。
   const safePaths = (Array.isArray(filePaths) ? filePaths : [])
     .filter(p => p && !String(p).startsWith('/') && !hasDotDotSegment(p) && !String(p).endsWith('/'));
+
+  // 入口自洽校验：files 阶段已经把字节按这些键写进 R2 了，finalize 改不了键，
+  // 所以只能在这里确认「上报的结构确实落在入口层」。
+  // 历史 bug：客户端忘了剥目录时 entryPoint 会写 `index.html`，而文件实际在
+  // `out/MyProto/index.html`，上传返回 201、打开却 404 —— 表现为「上传成功
+  // 但原型是空的」。现在直接拒绝，让问题在上传阶段暴露而不是上线后才发现。
+  const stripPrefix = entryLevelPrefix(safePaths);
+  if (stripPrefix) {
+    return Response.json({
+      error: `文件结构异常：压缩包内还有一层目录（${stripPrefix}）没有拆开，`
+        + '入口文件应位于根目录。请重新打包或换用「选择文件夹」上传。',
+    }, { status: 400 });
+  }
 
   // 增量上传：删除上一版本存在、但本次清单中已不存在的 orphan 文件（同时修复历史 orphan）。
   if (existingMeta) {

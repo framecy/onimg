@@ -126,7 +126,7 @@ describe('原型边缘缓存（版本化 URL）', () => {
     expect(r0.status).toBe(403);
 
     // 直接猜版本化路径：签名对不上 → 302 回入口（再被 403）
-    const bad = await serveProto(env, 'p1', '_sdeadbeef-1/index.html', req('_sdeadbeef-1/index.html'), ctx);
+    const bad = await serveProto(env, 'p1', '_sdeadbeefdeadbeef-1/index.html', req('_sdeadbeefdeadbeef-1/index.html'), ctx);
     expect(bad.status).toBe(302);
     expect(bad.headers.get('Location')).toBe('/proto/p1/');
     expect(globalThis.caches._store.size).toBe(0);
@@ -141,7 +141,7 @@ describe('原型边缘缓存（版本化 URL）', () => {
     expect(globalThis.caches._store.size).toBe(0);
 
     // 伪造签名直连资产：302 回入口重新走密码流程
-    const bad = await serveProto(env, 'p1', '_sdeadbeef-1/app.js', req('_sdeadbeef-1/app.js'), ctx);
+    const bad = await serveProto(env, 'p1', '_sdeadbeefdeadbeef-1/app.js', req('_sdeadbeefdeadbeef-1/app.js'), ctx);
     expect(bad.status).toBe(302);
   });
 

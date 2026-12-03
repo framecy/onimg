@@ -7,6 +7,36 @@ import { bumpDaily } from '../admin/dailyStats.js';
 import { recordAccess } from '../admin/access-stats.js';
 import { shortEtag } from '../http-cache.js';
 
+/**
+ * 解析首段的版本化签名 `_s{sig}-{stamp}`。
+ *
+ * 返回 { sig, stamp, rest } 或 null（不是版本化路径，走普通路径分支）。
+ *
+ * 为什么不能只判 startsWith('_s')：原型包里任何以 `_s` 开头的顶层目录或文件
+ *（如 `_sre_assets/…`）都会被吞进签名分支 —— 没有 `-` 就 404，有 `-` 就
+ * 被当成另一个 protoId 的签名去校验，结果是「上传成功但打开原型缺资源」。
+ *
+ * 判据贴着签名段的真实生成规则：
+ *   sig   = '0'（完全公开，见 serveProto 里的 let sig = '0'）
+ *         | protoSign() 的 16 位小写 hex
+ *   stamp = versionStampOf(meta) = String(meta.version ?? 1) → 纯数字
+ * 不合这两条的一律当普通文件路径，宁可不走版本化也不误伤真实文件。
+ */
+function parseVersionSegment(filePath) {
+  if (!filePath.startsWith('_s')) return null;
+  const slash = filePath.indexOf('/');
+  const token = slash === -1 ? filePath.slice(2) : filePath.slice(2, slash);
+  const rest = slash === -1 ? '' : filePath.slice(slash + 1);
+  const dash = token.indexOf('-');
+  if (dash <= 0) return null;
+  const sig = token.slice(0, dash);
+  const stamp = token.slice(dash + 1);
+  // sig：'0' 或 16 位小写 hex；stamp：非空纯数字
+  const sigOk = sig === '0' || /^[0-9a-f]{16}$/.test(sig);
+  if (!sigOk || !/^\d+$/.test(stamp)) return null;
+  return { sig, stamp, rest };
+}
+
 function parseCookies(header) {
   const out = {};
   for (const part of (header || '').split(';')) {
@@ -255,20 +285,17 @@ export async function serveProto(env, protoId, filePath, request, ctx) {
   const wait = (p) => { if (ctx?.waitUntil) ctx.waitUntil(p); };
 
   // ── 版本化路径 ────────────────────────────────────────────────────────────
-  if (filePath.startsWith('_s') && filePath.length > 2) {
-    const slash = filePath.indexOf('/');
-    const token = slash === -1 ? filePath.slice(2) : filePath.slice(2, slash);
-    const rest  = slash === -1 ? '' : filePath.slice(slash + 1);
-    const dash  = token.indexOf('-');
-    if (dash <= 0) return new Response('Not Found', { status: 404 });
-    const sig   = token.slice(0, dash);
-    const stamp = token.slice(dash + 1);
-
-    // ── 资源打包：把 HTML 里的十几个资源合成一次请求（见文件末尾说明）──────
-    if (rest === '__bundle.json') {
-      return serveVersionedBundle(env, protoId, sig, stamp, request, wait);
-    }
-    return serveVersionedAsset(env, protoId, sig, stamp, rest, request, wait);
+  // 只有首段**确实是** `_s{sig}-{stamp}` 才进版本化通道（sig 是 '0' 或 16 位
+  // hex，stamp 是版本号）。历史上的判据只有 startsWith('_s')，于是原型里任何
+  // 以 `_s` 开头的顶层目录 / 文件（Axure 也常见 `_sre_assets/` 这类）都被当成
+  // 签名段：切开后没有 `-` 直接 404，有 `-` 则被当成别的 protoId 的签名校验
+  // 失败后 302 回入口 —— 表现为「上传成功但打开原型缺资源 / 一片空白」。
+  // 形如 `_sx-1/y.png` 的普通文件在修正后能正常落到下面的普通路径分支。
+  const verSeg = parseVersionSegment(filePath);
+  if (verSeg) {
+    return verSeg.rest === '__bundle.json'
+      ? serveVersionedBundle(env, protoId, verSeg.sig, verSeg.stamp, request, wait)
+      : serveVersionedAsset(env, protoId, verSeg.sig, verSeg.stamp, verSeg.rest, request, wait);
   }
 
   // ── 入口快路径（P0-3）：策略缓存命中 = 已确认公开，零 D1 直接 302 ─────────

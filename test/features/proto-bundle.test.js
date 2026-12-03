@@ -203,7 +203,7 @@ describe('私有 / 密码原型：不注入、不打包', () => {
     const { env, protoId, version } = await seedProto({
       files: CSS_FILES, extra: { isPrivate: true, accessPassword: 'abc123' },
     });
-    const res = await fetchProto(env, protoId, `_sdeadbeef-${version}/__bundle.json`);
+    const res = await fetchProto(env, protoId, `_sdeadbeefdeadbeef-${version}/__bundle.json`);
     expect(res.status).toBe(302);
   });
 

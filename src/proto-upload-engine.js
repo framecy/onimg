@@ -71,6 +71,39 @@ function _protoStrip(files) {
   return files;
 }
 
+// 与 Worker 侧 stripToEntryLevel 同一规则：反复剥掉「所有文件共有的顶层目录」，
+// 直到某一层出现根级 .html（入口层）。
+// 只剥一层是不够的：out/MyProto/index.html 剥一层后还剩 MyProto/index.html，
+// _protoDetectEntry 就会把入口识别到子目录，根地址 302 过去落在子目录页面，
+// 页面内的相对路径整体错位（用户看到「打开是空的 / 目录层级不对」）。
+// 两边规则必须逐字一致，否则前端算出的 entryPoint 与落盘结构对不上。
+// 注意：本字符串会被塞进模板字面量，注释里不要出现反引号与美元加大括号。
+var _PROTO_MAX_STRIP = 4;
+function _protoHasRootHtml(paths) {
+  for (var i = 0; i < paths.length; i++) {
+    if (paths[i].indexOf('/') === -1 && paths[i].toLowerCase().endsWith('.html')) return true;
+  }
+  return false;
+}
+function _protoStripToEntry(files) {
+  var out = files;
+  for (var level = 0; level < _PROTO_MAX_STRIP; level++) {
+    var paths = Object.keys(out);
+    if (!paths.length) break;
+    if (_protoHasRootHtml(paths)) break;
+    var first = paths[0].split('/')[0];
+    var all = true;
+    for (var i = 0; i < paths.length; i++) {
+      if (!paths[i].startsWith(first + '/')) { all = false; break; }
+    }
+    if (!all) break;
+    var next = {};
+    for (var p in out) next[p.slice(first.length + 1)] = out[p];
+    out = next;
+  }
+  return out;
+}
+
 // 与 Worker 侧 hasDotDotSegment 同语义：判据是「某一段等于 ..」，
 // 不能用 p.includes('..')（会把 a..b.css 这类合法文件名一起丢掉，
 // 表现为上传成功但站点缺资源）。
@@ -167,7 +200,7 @@ async function _protoChunkedUpload(opts) {
     try {
       var raw = await unzip(bytes, zipFile);
       var fixed = {}; for (var p in raw) fixed[_protoFixEnc(p)] = raw[p];
-      files = _protoStrip(fixed);
+      files = _protoStripToEntry(fixed);
     } catch (e) { throw new Error('解压失败：' + (e && e.message || e)); }
     setStatus('分析文件结构… 发现 ' + Object.keys(files).length + ' 个文件', 8);
   }
@@ -175,7 +208,7 @@ async function _protoChunkedUpload(opts) {
   var safePaths = _protoFilter(files);
   if (!safePaths.length) throw new Error('ZIP 中未找到有效文件');
   var entryPoint = _protoDetectEntry(safePaths);
-  if (!entryPoint) throw new Error('未找到入口文件（start.html 或 index.html）');
+  if (!entryPoint) throw new Error('未找到入口文件：ZIP 根目录需要有 index.html 或 start.html（嵌套过深或没有入口页的包无法托管）');
   var totalSize = safePaths.reduce(function (s, p) { return s + ((files[p] && files[p].byteLength) || 0); }, 0);
 
   // 计算本次所有文件的内容指纹（用于增量 diff 与写回 manifest）
