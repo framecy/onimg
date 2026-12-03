@@ -91,6 +91,44 @@ describe('压缩包目录层级：剥到入口层为止', () => {
     });
   }
 
+  test('真实 zip -r 的目录条目不会打断剥目录（2026-12-03 线上烟测回归）', async () => {
+    // zip -r 会把目录本身也写成 0 字节的条目，而且常常排在最前面。
+    // 剥掉一层后 "out/" 在键里变成空串 ""，下一轮取 Object.keys()[0] 拿到空串，
+    // 公共前缀算成 ''，剥目录当场停住 —— out/MyProto/index.html 只剥掉 out/，
+    // 入口仍在子目录里。线上表现：finalize 返回 400「还有一层目录没有拆开」。
+    const files = {
+      'out/': '',
+      'out/MyProto/': '',
+      'out/MyProto/index.html': html('MARK:root'),
+      'out/MyProto/r/': '',
+      'out/MyProto/r/a.css': 'a{}',
+    };
+
+    // 先确认压缩包里真的有目录条目，否则这条回归是空跑
+    const probe = zipSync(Object.fromEntries(
+      Object.entries(files).map(([p, s]) => [p, new TextEncoder().encode(s)]),
+    ));
+    const probeKeys = Object.keys(unzipSync(probe));
+    expect(probeKeys).toContain('out/');
+    expect(probeKeys[0]).toBe('out/');
+
+    const res = await handleProtoUpload(zipUploadRequest(files, { title: 'dir-entry' }), env, OWNER);
+    expect(res.status).toBe(201);
+    const { protoId } = await res.json();
+
+    const meta = await env.STATS.get(`proto:${protoId}`, 'json');
+    expect(meta.entryPoint).toBe('index.html');
+
+    const { loc, text } = await openProto(env, protoId);
+    expect(loc).toBe(`/proto/${protoId}/_s0-1/index.html`);
+    expect(text).toContain('MARK:root');
+
+    // 落盘的键不能还带着外层目录，也不能留空键
+    expect(await env.BUCKET.head(`proto/${protoId}/index.html`)).toBeTruthy();
+    expect(await env.BUCKET.head(`proto/${protoId}/r/a.css`)).toBeTruthy();
+    expect(await env.BUCKET.head(`proto/${protoId}/out/MyProto/index.html`)).toBeNull();
+  });
+
   test('剥目录不会剥掉「本来就是子页面」的目录', async () => {
     // 根级有 index.html 时就不该再往下剥：pages/ 是正常的子目录
     const res = await handleProtoUpload(zipUploadRequest({
@@ -286,6 +324,39 @@ describe('浏览器端引擎：剥到入口层', () => {
       expect(seen.putPaths).toEqual(expected);
       expect(seen.finalize.filePaths).toEqual(expected);
     }
+  });
+
+  test('真实 zip 里的目录条目不会打断剥目录（与 Worker 侧同一回归）', async () => {
+    // 与上面 handleProtoUpload 那条同因：目录条目剥一层后变成空键。
+    // 这里走的是浏览器里真实的解压链路（fflate unzipSync → 剥目录 → 上传）。
+    const files = {
+      'out/': '',
+      'out/MyProto/': '',
+      'out/MyProto/index.html': html('MARK:root'),
+      'out/MyProto/r/': '',
+      'out/MyProto/r/a.css': 'a{}',
+    };
+    const bytes = zipSync(Object.fromEntries(
+      Object.entries(files).map(([p, s]) => [p, new TextEncoder().encode(s)]),
+    ));
+    expect(Object.keys(unzipSync(bytes))[0]).toBe('out/');
+
+    const { seen, fetchImpl } = fakeBackend();
+    const zipFile = { arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) };
+    await engine._protoChunkedUpload({
+      zipFile,
+      unzip: async b => unzipSync(new Uint8Array(b)),
+      title: 'T',
+      authToken: 'tok',
+      fetchImpl,
+      initUrl: 'http://x/upload/proto/init',
+      filesUrl: 'http://x/upload/proto/files',
+      finalizeUrl: 'http://x/upload/proto/finalize',
+    });
+
+    expect(seen.init.entryPoint).toBe('index.html');
+    expect(seen.putPaths).toEqual(['index.html', 'r/a.css']);
+    expect(seen.finalize.filePaths).toEqual(['index.html', 'r/a.css']);
   });
 
   test('根级本来就有入口时不动', async () => {

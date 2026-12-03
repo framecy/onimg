@@ -72,17 +72,35 @@ function hasRootHtml(paths) {
   return paths.some(p => !p.includes('/') && p.toLowerCase().endsWith('.html'));
 }
 
+/**
+ * 丢掉目录条目（以 `/` 结尾）与空键。
+ *
+ * 必须做：`zip -r` 打的包第一条往往是 `out/` 这种 0 字节目录条目，剥一层后
+ * 它在键里变成空串。下一轮取 `Object.keys(...)[0]` 就拿到空串，公共前缀算成
+ * `''`，剥目录当场停住 —— 表现为 `out/MyProto/index.html` 只剥掉 `out/`，
+ * 入口仍落在子目录里。线上真实复现过（2026-12-03 烟测 400）。
+ */
+function cleanKeys(files) {
+  const out = {};
+  for (const [p, data] of Object.entries(files)) {
+    if (!p || p.endsWith('/')) continue;
+    out[p] = data;
+  }
+  return out;
+}
+
 function stripToEntryLevel(files) {
-  let out = files;
+  let out = cleanKeys(files);
   for (let level = 0; level < MAX_STRIP_LEVELS; level++) {
     const paths = Object.keys(out);
     if (!paths.length) break;
     if (hasRootHtml(paths)) break;                      // 已到入口层
     const first = paths[0].split('/')[0];
+    if (!first) break;
     if (!paths.every(p => p.startsWith(first + '/'))) break;  // 没有共同顶层，剥不动
     const stripped = {};
     for (const [p, data] of Object.entries(out)) stripped[p.slice(first.length + 1)] = data;
-    out = stripped;
+    out = cleanKeys(stripped);
   }
   return out;
 }
@@ -96,13 +114,14 @@ function stripToEntryLevel(files) {
  * 指向 `out/MyProto/index.html` 的 entryPoint = `index.html`（打开必 404）。
  */
 function entryLevelPrefix(paths) {
-  const list = Array.isArray(paths) ? paths : [];
+  const list = (Array.isArray(paths) ? paths : []).filter(p => p && !p.endsWith('/'));
   if (!list.length || hasRootHtml(list)) return '';
   let prefix = '';
   for (let level = 0; level < MAX_STRIP_LEVELS; level++) {
     const rest = list.map(p => p.slice(prefix.length));
     if (hasRootHtml(rest)) break;
     const first = rest[0].split('/')[0];
+    if (!first) break;
     if (!rest.every(p => p.startsWith(first + '/'))) break;
     prefix += first + '/';
   }

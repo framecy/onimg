@@ -85,13 +85,27 @@ function _protoHasRootHtml(paths) {
   }
   return false;
 }
+// 丢掉目录条目（以 / 结尾，fflate 会给它们 0 字节）和空键。
+// 这不是洁癖：zip -r 打的包首条就是 out/，剥一层后它还留在键里变成空串，
+// 下一轮 Object.keys(...)[0] 拿到空串，公共前缀就算成 ''，剥目录直接停住。
+// 线上真实症状：out/MyProto/index.html 只剥掉 out/，入口仍在子目录，
+// finalize 被入口自洽校验拦下（400），或旧版本里静默变成空白原型。
+function _protoCleanKeys(files) {
+  var out = {};
+  for (var p in files) {
+    if (!p || p.charAt(p.length - 1) === '/') continue;
+    out[p] = files[p];
+  }
+  return out;
+}
 function _protoStripToEntry(files) {
-  var out = files;
+  var out = _protoCleanKeys(files);
   for (var level = 0; level < _PROTO_MAX_STRIP; level++) {
     var paths = Object.keys(out);
     if (!paths.length) break;
     if (_protoHasRootHtml(paths)) break;
     var first = paths[0].split('/')[0];
+    if (!first) break;
     var all = true;
     for (var i = 0; i < paths.length; i++) {
       if (!paths[i].startsWith(first + '/')) { all = false; break; }
@@ -99,7 +113,7 @@ function _protoStripToEntry(files) {
     if (!all) break;
     var next = {};
     for (var p in out) next[p.slice(first.length + 1)] = out[p];
-    out = next;
+    out = _protoCleanKeys(next);
   }
   return out;
 }
