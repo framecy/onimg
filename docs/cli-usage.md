@@ -410,7 +410,7 @@ onimg-agent mcp      # stdio，由 MCP 客户端拉起
 
 先在本机用 `auth login` 或 `auth key` 登录好。工具与 CLI 子命令一一对应到任务：
 `onimg_status / search / get / upload_images / publish_page / upload_prototype / edit / delete`。
-上传只传本机路径，文件内容不经过模型；删除默认只预览。
+上传只传本机路径，文件内容不经过模型；删除默认只预览。图片和原型进回收站，页面、项目、分组是永久删除。
 
 ### 常用命令
 
@@ -424,7 +424,7 @@ onimg-agent push img a.png b.jpg         # 上传图片
 onimg-agent push proto ./site --title 首页   # 上传原型（目录或 zip）
 onimg-agent push proto ./site --id <id>  # 更新已有原型（服务端增量）
 onimg-agent edit proto:<id> --private --tags 甲,乙
-onimg-agent rm img:<key>                 # dry-run，加 --yes 才真删（进回收站）
+onimg-agent rm img:<key>                 # dry-run，加 --yes 才真删（图片/原型进回收站；页面/项目/分组永久删除）
 onimg-agent versions <protoId>
 ```
 

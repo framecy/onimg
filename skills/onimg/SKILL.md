@@ -3,7 +3,8 @@ name: onimg
 description: >-
   Operate an Onimg account (image host + static prototype hosting) as the logged-in
   user: list/search/download images, pages and prototypes, upload new ones, edit
-  titles/tags/visibility, delete into the recycle bin. Use when the user asks to
+  titles/tags/visibility, delete (images and prototypes go to a recycle bin;
+  pages, projects and groups are deleted permanently). Use when the user asks to
   back up or export their Onimg content, find an image/prototype, upload files,
   bulk-edit tags or visibility, or mentions Onimg / 图床 / img.diswant.space /
   原型托管 / onimg CLI.
@@ -59,7 +60,7 @@ curl -fsSL https://img.diswant.space/scripts/onimg-agent.py -o <本 Skill 目录
 
 `ls` / `tree` / `pull` 每次都会整量拉取 `/api/index`（图片 + 页面 + 原型全索引，
 实测 3–25 秒，服务端忙时更久）；`--q` 是**本地**过滤，不省这一次拉取。
-`auth status` 是本地解析 JWT（~0.1 秒）；`get` / `push` / `edit` / `rm` 不拉索引。
+浏览器授权时 `auth status` 只在本机解析（~0.1 秒），用 API Key 时会问一次服务器；`get` / `push` / `edit` / `rm` 不拉索引。
 
 1. **索引一次拉取，落盘复用**：同一次会话里，第一次需要「找对象 / 查冲突 /
    找项目分组」时，用 `--save-index` 把**原始索引**落盘到 `/tmp/onimg-index.json`，
@@ -83,8 +84,9 @@ curl -fsSL https://img.diswant.space/scripts/onimg-agent.py -o <本 Skill 目录
 onimg-agent auth status --json
 ```
 
-- `loggedIn: true` 且 scope 够用 → 直接干活（浏览器授权时本地解析，极快；API Key 时问一次服务器）
-- 写任务但 `scope: read` → 先 `auth login --scope write`（见下），别先跑写命令碰 403
+- `loggedIn: true` 且 scope 够用 → 直接干活
+- 写任务但 `scope: read` → 浏览器授权的先 `auth login --scope write`（见下）；API Key（`via: api_key`）
+  要让用户在网页端另建读写 Key。别先跑写命令碰 403
 - 退出码 3 / `loggedIn: false` → 需要授权：
 
 ```bash
@@ -163,7 +165,7 @@ for p in d['projects']:
 | 改标题/标签/可见性 | `onimg-agent edit proto:<id> --title X --tags 甲,乙 --private` |
 | 新建分组 | `onimg-agent group create --name <名称> [--project <pr_xxx>] --json` |
 | 移动页面到分组 | `onimg-agent edit page:<slug> --group <gr_xxx> --index-file /tmp/onimg-index.json --json` |
-| 删除 | `onimg-agent rm img:<key>`（dry-run）→ 加 `--yes` 执行 |
+| 删除 | `onimg-agent rm img:<key>`（dry-run）→ 加 `--yes` 执行。**页面 / 项目 / 分组删了找不回**（§3.7） |
 | 原型版本 | `onimg-agent versions <protoId> --json` |
 | 更新自己 | `onimg-agent update` |
 
@@ -267,6 +269,8 @@ onimg-agent versions <protoId> --json   # 只看版本元数据，不拉历史�
 
 ### 3.6 改图片 / 原型的标题、标签、可见性
 
+图片只能改标签和可见性（给 `--title` 不会报错，但也不会生效）；原型都能改。
+
 ```bash
 onimg-agent ls img --index-file /tmp/onimg-index.json --q logo --json  # 先拿 key
 onimg-agent edit img:<key> --public --json  # 幂等：已是公开就不动
@@ -296,9 +300,22 @@ onimg-agent rm <ref...>                     # dry-run：纯本地打印清单，
 onimg-agent rm <ref...> --yes
 ```
 
+**删除后能不能找回，看对象类型：**
+
+| 对象 | 删除后 |
+|---|---|
+| `img` / `proto` | 进回收站，30 天内可在网页端恢复。**彻底删除前直链仍然能打开** |
+| `page` | **直接永久删除，无法恢复** |
+| `project` / `group` | **直接永久删除**。删项目会连同它下面的分组；页面保留，变为未归类 |
+
+- `rm` 的预演和执行结果里，`permanent` 列出删了找不回的对象（1.5.1+）。
+  1.5.0 的提示笼统写着「回收站」，对页面 / 项目 / 分组是错的，以上表为准。
+- 删页面 / 项目 / 分组前，要明确告诉用户「删了找不回」并得到确认。删页面前先存一份正文：
+  `onimg-agent get page:<slug> -o <备份文件>`。
+- 用户是为了让内容「别人看不到」而删图片 / 原型时，要告诉他：进回收站后链接仍可访问，
+  需要在网页端回收站里「彻底删除」。
 - dry-run **不校验 ref 是否存在**，所以 ref 必须来自索引缓存，禁止凭记忆拼。
-- 删除进回收站，30 天内可恢复——但**CLI 没有恢复命令**，恢复只能去后台回收站
-  操作；agent 不要承诺能自己恢复，也不要因此跳过 dry-run。
+- CLI 没有恢复命令，agent 不要承诺能自己恢复，也不要因此跳过 dry-run。
 - 批量删除：先 dry-run 全部，再一次 `--yes` 执行全部，不要逐条确认。
 
 ### 3.8 备份整个账号
@@ -359,13 +376,13 @@ Claude Code：`claude mcp add onimg -- python3 /绝对路径/scripts/onimg-agent
 工具：`onimg_status` / `onimg_search` / `onimg_get` / `onimg_upload_images` /
 `onimg_publish_page` / `onimg_upload_prototype` / `onimg_edit` / `onimg_delete`。
 上传类工具只传本机绝对路径，文件由本机直传服务器，内容不经过模型；
-`onimg_delete` 默认只预览，`confirm: true` 才执行。
+`onimg_delete` 默认只预览，`confirm: true` 才执行（页面 / 项目 / 分组删了找不回，见 §3.7）。
 MCP 入口比命令行收得紧：读取对象不覆盖本机已有文件，页面只接受 md / txt / html，
 原型目录顶层要有 HTML。
 
 ## 4. 输出契约
 
-- 所有命令都支持 `--json`，加在子命令前后都行。**判断结果只看 JSON，不要 grep 中文输出。**
+- 除 `mcp` 外的命令都支持 `--json`，加在子命令前后都行。**判断结果只看 JSON，不要 grep 中文输出。**
 - 退出码：
 
 | 码 | 含义 | 该怎么办 |
@@ -386,7 +403,8 @@ MCP 入口比命令行收得紧：读取对象不覆盖本机已有文件，页�
    探结构、猜字段。要看结构就把 JSON 存盘后本地 python 打印 keys，
    **永不裸打全量 JSON**。
 2. **删除永远先 dry-run**：不带 `--yes` 只打印待删清单（纯本地，毫秒级）。
-   人工核对清单后再加 `--yes`。CLI 没有恢复命令，恢复走后台回收站。
+   人工核对清单后再加 `--yes`。页面 / 项目 / 分组删了找不回；图片 / 原型进回收站，
+   CLI 没有恢复命令，恢复走网页端（§3.7）。
 3. **写之前先确认对象**：`rm` / `edit` / `push proto --id` 的 id 必须来自刚才
    落盘的索引缓存（或本次写的返回），不要凭记忆拼。
    `push page` 前先在缓存 `pages[].slug` 里查 slug 冲突。
@@ -406,8 +424,10 @@ MCP 入口比命令行收得紧：读取对象不覆盖本机已有文件，页�
 | `未登录或 token 已过期` | token 失效 | `auth login` 重新授权 |
 | `API Key 无效、已吊销…` | Key 被吊销，或账号被停用 / Agent 访问被关闭 | 先让用户确认账号权限，需要时在网页端重新创建，再 `auth key` |
 | `该账号未开放 Agent 访问` | 管理员把 apiAccess 设成了 off | 告诉用户去后台「用户管理 → Agent / API」放开 |
-| `只读授权，不能执行写操作` | 当前是 read scope | 需要写就重新 `auth login --scope write` |
+| `当前是只读授权，不能执行写操作` | 浏览器授权时申请的是 read | 需要写就重新 `auth login --scope write` |
+| `当前 API Key 是只读的` | 用的是只读 Key | 让用户在网页端建读写 Key，再 `auth key` |
 | `403 This prototype is private` | 私有原型且不是属主 | 确认 token 是不是本人的；本人也该走 owner token |
-| `文件过大` | 超过站点单文件上限 | 拆包或压缩；上限见 `/auth/upload-limits` |
+| `File too large`（图片）/ `文件过大`（原型） | 超过站点单文件上限 | 压缩或拆包；上限见 `/auth/upload-limits` |
+| `File type not allowed` | 图片接口不接受这种类型 | 换成 JPG / PNG / GIF / WebP / SVG |
 | `原文里找不到要替换的内容` | `--replace` 的 OLD 不在正文里 | 先 `get page:<slug> -o -` 看原文再改，别硬套 |
 | `文件不存在` | 本地路径错 / 文件没落盘 | 先 `ls -lh` 核对路径再重传 |

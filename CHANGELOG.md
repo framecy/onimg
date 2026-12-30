@@ -4,6 +4,11 @@
 
 ---
 
+## [未发布] — 删除提示更正
+
+### Fixed
+- `onimg-agent rm` 与 MCP `onimg_delete` 原先称删除项都可在回收站恢复。实际只有图片和原型进回收站，页面、项目、分组是永久删除。现在预演和结果都用 `permanent` 标出（1.5.1），Skill 说明同步更正
+
 ## [未发布] — Agent 接入
 
 ### Security

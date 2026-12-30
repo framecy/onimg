@@ -148,10 +148,14 @@ describe('本地 MCP', () => {
     expect(proto.data, proto.text).toMatchObject({ ok: true, files: 1 });
 
     const dry = await mcp.tool('onimg_delete', { refs: ['page:mcp-demo'] });
-    expect(dry.data).toMatchObject({ dryRun: true });
+    expect(dry.data).toMatchObject({ dryRun: true, permanent: ['page:mcp-demo'] });
+    // 图片进回收站，不能被标成永久删除
+    expect((await mcp.tool('onimg_delete', { refs: ['img:' + imgKey] })).data.permanent).toEqual([]);
     expect((await mcp.tool('onimg_get', { ref: 'page:mcp-demo' })).isError).toBe(false);
     const gone = await mcp.tool('onimg_delete', { refs: ['page:mcp-demo'], confirm: true });
-    expect(gone.data, gone.text).toMatchObject({ deleted: ['page:mcp-demo'] });
+    expect(gone.data, gone.text).toMatchObject({ deleted: ['page:mcp-demo'], trashed: [], permanent: ['page:mcp-demo'] });
+    const desc = (await mcp.request('tools/list', {})).result.tools.find(t => t.name === 'onimg_delete').description;
+    expect(desc).toContain('永久删除');
 
     expect(proto.data.url.startsWith(base + '/proto/')).toBe(true);
 

@@ -21,7 +21,7 @@ import urllib.request, urllib.parse, urllib.error, http.server, http.client, soc
 import getpass, shutil, subprocess
 from concurrent.futures import ThreadPoolExecutor
 
-AGENT_VERSION = '1.5.0'
+AGENT_VERSION = '1.5.1'
 
 EXIT_OK, EXIT_ERR, EXIT_USAGE, EXIT_AUTH, EXIT_PARTIAL = 0, 1, 2, 3, 4
 
@@ -1433,9 +1433,13 @@ def cmd_rm(args):
         for ref in targets:
             kind, ident = ref_split(ref)
             plan.append({'ref': ref, 'kind': kind, 'id': ident})
+        # 只有图片和原型进回收站；页面 / 项目 / 分组在服务端是直接删除
+        forever = [p['ref'] for p in plan if p['kind'] not in ('img', 'image', 'proto')]
         if not args.yes:
-            emit(args, {'ok': True, 'dryRun': True, 'toDelete': plan, 'hint': '确认无误后加 --yes 执行'},
-                 ['待删除（dry-run，未执行）：'] + ['  %s' % p['ref'] for p in plan] + ['确认无误后加 --yes 执行'])
+            warn = ['注意，以下删除后无法恢复：%s' % ', '.join(forever)] if forever else []
+            emit(args, {'ok': True, 'dryRun': True, 'toDelete': plan, 'permanent': forever,
+                        'hint': ('permanent 里的对象删除后无法恢复，先向用户确认。' if forever else '') + '确认无误后加 --yes 执行'},
+                 ['待删除（dry-run，未执行）：'] + ['  %s' % p['ref'] for p in plan] + warn + ['确认无误后加 --yes 执行'])
         done = []
         for p in plan:
             kind, ident = p['kind'], p['id']
@@ -1450,8 +1454,13 @@ def cmd_rm(args):
             else:
                 fail(args, '不支持的引用类型：%s' % kind, EXIT_USAGE)
             done.append(p['ref'])
-        emit(args, {'ok': True, 'deleted': done},
-             ['已删除（可在回收站 30 天内恢复）：'] + ['  ' + d for d in done])
+        trashed = [d for d in done if d not in forever]
+        lines = []
+        if trashed:
+            lines += ['已移至回收站（30 天内可在网页端恢复；彻底删除前链接仍能打开）：'] + ['  ' + d for d in trashed]
+        if forever:
+            lines += ['已永久删除（无法恢复）：'] + ['  ' + d for d in done if d in forever]
+        emit(args, {'ok': True, 'deleted': done, 'trashed': trashed, 'permanent': forever}, lines)
     guard(run, args)
 
 
@@ -1534,8 +1543,9 @@ MCP_TOOLS = [
          'content': _STR, 'file': _PATH,
          'replace': {'type': 'array', 'items': _schema({'old': _STR, 'new': _STR}, ['old', 'new'])},
      }, ['ref']), 'annotations': {'destructiveHint': True}},
-    {'name': 'onimg_delete', 'description': '删除（进回收站，30 天内可在网页端恢复）。默认只预览清单；'
-     '把清单给用户确认后，才可带 confirm=true 再调一次。',
+    {'name': 'onimg_delete', 'description': '删除。图片和原型进回收站（30 天内可在网页端恢复，彻底删除前链接仍能打开）；'
+     '页面、项目、分组是永久删除，无法恢复。默认只预览清单；把清单给用户确认后，才可带 confirm=true 再调一次。'
+     '返回里的 permanent 是删了找不回的对象，确认前要明确告诉用户。',
      'inputSchema': _schema({'refs': {'type': 'array', 'items': _REF, 'minItems': 1}, 'confirm': _BOOL}, ['refs']),
      'annotations': {'destructiveHint': True}},
 ]
