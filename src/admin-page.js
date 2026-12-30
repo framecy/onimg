@@ -1539,6 +1539,7 @@ export function renderAdminPage() {
     'page.create': '新建页面', 'page.update': '修改页面', 'page.delete': '删除页面',
     'proto.create': '上传原型', 'proto.update': '更新原型', 'proto.delete': '删除原型',
     'config.update': '修改配置',
+    'apikey.create': '创建 API Key', 'apikey.revoke': '吊销 API Key',
   };
   let lastAuditAll = [];
 

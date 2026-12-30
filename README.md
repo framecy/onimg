@@ -24,11 +24,12 @@
 - **CLI 管理工具** `onimg`：查看状态、手动上传、最近记录、Token 管理
 
 ### Agent / Skill 接入
-- **非交互 CLI `onimg-agent`**：`auth / ls / tree / get / pull / push / edit / rm / versions`，全部支持 `--json`
-- **只读 / 读写授权**：浏览器设备授权页可申请 `scope=read`，只读 token 在服务端拒绝一切写操作
-- **全量拉取**：`onimg-agent pull --all -o ./backup` 导出索引 + 目录 + 图片 + 页面 + 原型（当前版本）
+- **一条命令装好**：`npx skills add framecy/onimg`，Skill 说明和 `onimg-agent` 脚本一起装（只需 `python3`）
+- **两种登录**：浏览器授权（`auth login`，可申请只读）；或网页端「账号菜单 → API Key」创建长期 Key（`auth key` / `ONIMG_TOKEN`），适合 SSH、容器、云端环境
+- **非交互 CLI**：`auth / ls / tree / get / pull / push / edit / rm / versions`，全部支持 `--json`
+- **本地 MCP**：`onimg-agent mcp` 以 stdio 方式接入 MCP 客户端；上传只传本机路径，文件内容不经过模型
 - **按账号控权**：后台「用户管理 → Agent / API」可设 关闭 / 只读 / 读写
-- 技能说明：`skills/onimg/SKILL.md`；命令速查见 [CLI 手册](docs/cli-usage.md#agent--skill-用法onimg-agent)
+- 技能说明：[`skills/onimg/SKILL.md`](skills/onimg/SKILL.md)；命令速查见 [CLI 手册](docs/cli-usage.md#agent--skill-用法onimg-agent)
 
 ### 原型托管
 - ZIP / 文件夹上传，分片上传（规避免费版单请求 50 subrequest 上限）
@@ -213,6 +214,7 @@ src/
   delete.js         软删除（imgmeta + userimgs 标记 deletedAt）
   trash.js          回收站（恢复 / 彻底删除 / cron 清理）
   user-auth.js      登录（lastLoginAt / per-user tokenTtlDays）、权限、配额
+  api-keys*.js      API Key 校验、存储与管理接口（/api/keys）
   proto/            原型托管（分片+增量上传 / 服务 / 管理）
   pages/            页面托管（Markdown / HTML）
   admin/            管理后台 API（auth / users / stats / config）
@@ -225,6 +227,8 @@ scripts/
   onimg             CLI 入口包装（exec python3）
   install.sh        一键安装脚本（自托管于 /install.sh 路由）
   wrap-css.mjs      Tailwind 构建产物包装（build:css 调用）
+
+skills/onimg/       Agent Skill（SKILL.md + scripts/onimg-agent.py：CLI 与本地 MCP）
 
 test/               vitest 单元测试
 ```
@@ -248,6 +252,7 @@ test/               vitest 单元测试
 | `proto:vfiles:` | 原型版本文件清单 |
 | `stats:` / `pstats:` / `prstats:` | 图片 / 页面 / 原型访问统计 |
 | `audit:` | 操作审计日志 |
+| `apikey:` | API Key 记录（只存哈希；owner / 名称 / 权限） |
 | `gstats:` | 全局统计缓存 |
 
 R2 前缀：图片对象（根）、`proto/`、`manifests/`。

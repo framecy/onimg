@@ -4,6 +4,22 @@
 
 ---
 
+## [未发布] — Agent 接入
+
+### Security
+- **原型里的隐藏文件不再公开**：此前目录里的 `.env`、`.git` 等会一起上传，且不登录即可访问。现在网页、分片接口、整包接口、`onimg-agent` 四处上传都丢弃任一级以 `.` 开头的文件；**已经传上去的**也不再提供访问、不列进文件清单（存储里的对象保留，重新上传该原型即清掉）
+- 图片直链路由不再能读出 `manifests/` 下的原型文件清单
+
+### Added
+- **API Key**：网页端账号菜单里创建 / 吊销，只读或读写，长期有效。库里只存哈希，明文只显示一次。管理接口 `/api/keys` 只接受网页登录态，创建需再输密码；Key 不带管理员权限。新增 `GET /auth/whoami`
+- **`onimg-agent auth key`**：保存 API Key（交互输入或 stdin），绑定服务器地址
+- **`onimg-agent mcp`**：本地 stdio MCP 服务器，上传只传本机路径
+- `npx skills add framecy/onimg` 一次装好 Skill 与脚本
+
+### Changed
+- **脚本源码移到 `skills/onimg/scripts/onimg-agent.py`**（1.5.0）。服务器下发地址 `/scripts/onimg-agent.py` 不变；旧的 GitHub raw 地址 `.../main/scripts/onimg-agent.py` 失效
+- `onimg-agent update` 不再用服务器上的旧版本覆盖本地新版本
+
 ## [未发布] — 2026-10-19
 
 ### Added

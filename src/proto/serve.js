@@ -1,4 +1,5 @@
 import { MIME_MAP } from './upload.js';
+import { isHiddenPath } from './hidden.js';
 import { bearerToken, timingSafeEqual } from '../admin/auth.js';
 import { verifyUserToken } from '../user-auth.js';
 import { canUseAgent } from '../agent-access.js';
@@ -281,6 +282,12 @@ function servePasswordPrompt(protoId, title, wrong) {
  */
 export async function serveProto(env, protoId, filePath, request, ctx) {
   if (!protoId) return new Response('Not Found', { status: 404 });
+
+  // 隐藏文件一律不对外，包括规则上线前已经传进来的。放在最前面：缓存、跳转、
+  // 属主通道都不例外。
+  let probe = filePath;
+  try { probe = decodeURIComponent(filePath); } catch {}
+  if (isHiddenPath(probe)) return new Response('Not Found', { status: 404 });
 
   const wait = (p) => { if (ctx?.waitUntil) ctx.waitUntil(p); };
 
@@ -993,7 +1000,8 @@ function findMissingResources(html, already) {
  * @param {string[]} [allPaths] heads 对应的完整路径数组
  * @returns {Promise<Record<string,string>>}
  */
-async function readBundleFiles(env, protoId, paths, heads = null, allPaths = null) {
+async function readBundleFiles(env, protoId, candidates, heads = null, allPaths = null) {
+  const paths = candidates.filter(p => !isHiddenPath(p));
   if (!paths.length) return {};
 
   // 体积闸门：先 head 取大小。已有 heads（来自 serveBundle）就复用。
@@ -1125,7 +1133,7 @@ function bundleListOf(meta) {
   return list
     .map(p => String(p))
     .filter(p => {
-      if (!p || hasDotDotSegment(p) || p.startsWith('/')) return false;
+      if (!p || hasDotDotSegment(p) || p.startsWith('/') || isHiddenPath(p)) return false;
       const ext = p.split('.').pop()?.toLowerCase() ?? '';
       return Object.prototype.hasOwnProperty.call(BUNDLE_TYPES, ext);
     });

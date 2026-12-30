@@ -1,6 +1,7 @@
 import { getUser, putUser, hashPassword, randomSalt, getUserQuotaInfo } from '../user-auth.js';
 import { API_ACCESS_LEVELS } from '../agent-access.js';
 import { listAllKeys } from '../kv-list.js';
+import { revokeAllApiKeys } from '../api-keys.js';
 
 const UNLIMITED_PERMS = {
   canUpload: true,
@@ -150,6 +151,7 @@ export async function handleDeleteUser(env, username) {
   const existing = await getUser(env, username);
   if (!existing) return Response.json({ error: 'User not found' }, { status: 404 });
 
+  await revokeAllApiKeys(env, username);
   await env.STATS.delete('user:' + username);
   return Response.json({ deleted: username });
 }

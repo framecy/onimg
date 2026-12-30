@@ -29,7 +29,7 @@
 
 | 页面 | 入口 | 文件 | 关键结构 |
 |---|---|---|---|
-| 用户前台 | `/` | `src/page.js` | 侧栏 + 移动端顶栏/底栏 + 5 个面板 + 13 个 Modal + Lightbox + Toast |
+| 用户前台 | `/` | `src/page.js` | 侧栏 + 移动端顶栏/底栏 + 5 个面板 + 14 个 Modal + Lightbox + Toast |
 | 管理后台 | `/admin` | `src/admin-page.js` | 侧栏 + 9 个 section + 12 个 Modal + Lightbox + Toast |
 | 设备授权 | `/auth/device` | `src/index.js::serveDeviceAuthPage` | 单卡片登录页 |
 | 公开页面/原型 | `/p/*`、`/proto/*` | `src/pages/*`、`src/proto/*` | 独立内容页，不套后台壳；`<768` 有顶栏 + 目录抽屉 + 图片 Lightbox |

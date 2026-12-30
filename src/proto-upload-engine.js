@@ -126,6 +126,26 @@ function _protoHasDotDot(p) {
   for (var i = 0; i < segs.length; i++) if (segs[i] === '..') return true;
   return false;
 }
+// 与服务端 src/proto/hidden.js 同一判据：任一级以 . 开头即隐藏。
+function _protoIsHidden(p) {
+  var segs = String(p).split('/');
+  for (var i = 0; i < segs.length; i++) {
+    if (segs[i].charAt(0) === '.' && segs[i] !== '.' && segs[i] !== '..') return true;
+  }
+  return false;
+}
+// 返回去掉隐藏文件后的新对象；skipped 只数值得告诉用户的（系统杂项不算）。
+function _protoDropHidden(files) {
+  var out = {}, skipped = 0;
+  for (var p in files) {
+    if (!_protoIsHidden(p)) { out[p] = files[p]; continue; }
+    var name = p.slice(p.lastIndexOf('/') + 1);
+    var junk = p.charAt(p.length - 1) === '/' || p.indexOf('__MACOSX/') === 0
+      || name === '.DS_Store' || name.indexOf('._') === 0;
+    if (!junk) skipped++;
+  }
+  return { files: out, skipped: skipped };
+}
 function _protoFilter(files) {
   return Object.keys(files).filter(function (p) {
     if (!p || p.startsWith('/') || _protoHasDotDot(p) || p.endsWith('/')) return false;
@@ -204,9 +224,10 @@ async function _protoChunkedUpload(opts) {
   // 取 8 已接近「批数满并行」的上限，再高也不会更快（没有更多批次可并行）。
   var CONCURRENCY = 8;
 
-  var files;
+  var files, skippedHidden = 0;
   if (filesMap) {
-    files = filesMap;
+    var kept = _protoDropHidden(filesMap);
+    files = kept.files; skippedHidden = kept.skipped;
     setStatus('分析文件结构… ' + Object.keys(files).length + ' 个文件', 8);
   } else {
     setStatus('正在解压 ZIP…', 3);
@@ -214,7 +235,9 @@ async function _protoChunkedUpload(opts) {
     try {
       var raw = await unzip(bytes, zipFile);
       var fixed = {}; for (var p in raw) fixed[_protoFixEnc(p)] = raw[p];
-      files = _protoStripToEntry(fixed);
+      var visible = _protoDropHidden(fixed);
+      skippedHidden = visible.skipped;
+      files = _protoStripToEntry(visible.files);
     } catch (e) { throw new Error('解压失败：' + (e && e.message || e)); }
     setStatus('分析文件结构… 发现 ' + Object.keys(files).length + ' 个文件', 8);
   }
@@ -333,6 +356,6 @@ async function _protoChunkedUpload(opts) {
   setStatus(skipped > 0
     ? '完成！增量上传 ' + uploadPaths.length + ' 个文件（节省 ' + skipped + ' 个）'
     : '上传完成！', 100);
-  return Object.assign({}, fData, { protoId: protoId, safePaths: safePaths, totalSize: totalSize });
+  return Object.assign({}, fData, { protoId: protoId, safePaths: safePaths, totalSize: totalSize, skippedHidden: skippedHidden });
 }
 `;

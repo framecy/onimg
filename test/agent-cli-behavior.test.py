@@ -21,9 +21,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-AGENT = os.path.join(ROOT, 'scripts', 'onimg-agent.py')
+AGENT = os.path.join(ROOT, 'skills', 'onimg', 'scripts', 'onimg-agent.py')
 
 spec = importlib.util.spec_from_file_location('agent_under_test', AGENT)
 agent = importlib.util.module_from_spec(spec)
@@ -179,6 +180,62 @@ class ProtoPathGuardTest(unittest.TestCase):
             agent.api, agent.load_config = orig_api, orig_cfg
         self.assertEqual([rel for rel, _ in out], ['index.html', 'assets/ok.js'])
         self.assertEqual(out[0][1], 'https://img.example/proto/p1/index.html')
+
+
+class ProtoHiddenFileTest(unittest.TestCase):
+    """打包阶段就丢掉隐藏文件：自建实例的服务端可能还没有这道过滤。"""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def put(self, rel, data=b'x'):
+        full = os.path.join(self.tmp, 'src', rel)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, 'wb') as f:
+            f.write(data)
+
+    def test_directory(self):
+        for rel in ('index.html', 'a..b.js', '.env', '.DS_Store', '.git/config', 'sub/.npmrc', 'sub/ok.css'):
+            self.put(rel)
+        out = os.path.join(self.tmp, 'out.zip')
+        skipped = agent._zip_directory(os.path.join(self.tmp, 'src'), out)
+        self.assertEqual(skipped, ['.env', '.git/', 'sub/.npmrc'])
+        with zipfile.ZipFile(out) as z:
+            self.assertEqual(sorted(z.namelist()), ['a..b.js', 'index.html', 'sub/ok.css'])
+
+    def test_directory_that_is_itself_hidden(self):
+        self.put('index.html')
+        hidden = os.path.join(self.tmp, '.output')
+        os.rename(os.path.join(self.tmp, 'src'), hidden)
+        out = os.path.join(self.tmp, 'out.zip')
+        self.assertEqual(agent._zip_directory(hidden, out), [])
+        with zipfile.ZipFile(out) as z:
+            self.assertEqual(z.namelist(), ['index.html'])
+
+    def test_zip_keeps_non_utf8_flag_chinese_names(self):
+        src = os.path.join(self.tmp, 'in.zip')
+        with zipfile.ZipFile(src, 'w') as z:
+            z.writestr('index.html', 'x')
+            z.writestr('XXXXXX.js', 'y')          # 占位，下面换成 6 字节的 UTF-8 中文名
+            z.writestr('.env', 'DUMMY=1')
+        with open(src, 'rb') as f:
+            raw = f.read()
+        with open(src, 'wb') as f:
+            f.write(raw.replace(b'XXXXXX', '中文'.encode('utf-8')))
+        out = os.path.join(self.tmp, 'out.zip')
+        self.assertEqual(agent._strip_hidden_from_zip(src, out), ['.env'])
+        with zipfile.ZipFile(out) as z:
+            self.assertEqual(sorted(z.namelist()), ['index.html', '中文.js'])
+
+    def test_clean_zip_is_left_alone(self):
+        src = os.path.join(self.tmp, 'in.zip')
+        with zipfile.ZipFile(src, 'w') as z:
+            z.writestr('index.html', 'x')
+            z.writestr('__MACOSX/._index.html', 'junk')
+        out = os.path.join(self.tmp, 'out.zip')
+        self.assertEqual(agent._strip_hidden_from_zip(src, out), [])
+        self.assertFalse(os.path.exists(out))
 
 
 if __name__ == '__main__':

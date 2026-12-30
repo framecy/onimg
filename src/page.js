@@ -514,6 +514,41 @@ export function renderPage(env = {}) {
   </div>
 </div>
 
+<!-- API Key Modal -->
+<div class="fixed inset-0 z-50 hidden items-end justify-center bg-overlay p-0 backdrop-blur-[8px] md:items-center md:p-6 [&.show]:flex" id="apiKeyModal">
+  <div class="flex w-full max-w-full max-h-[100dvh] flex-col overflow-hidden rounded-t-[24px] rounded-b-none border border-bd-2 bg-bg-4 shadow md:max-h-[90dvh] md:max-w-[520px] md:rounded-lg" role="dialog" aria-modal="true" aria-labelledby="akTitle">
+    <div class="flex shrink-0 items-center border-b border-bd px-5 py-4">
+      <h3 class="flex-1 text-lg font-bold text-tx tracking-[-.01em]" id="akTitle">API Key</h3>
+      <button type="button" class="flex h-8 w-8 items-center justify-center rounded-sm border border-bd bg-bg-5 font-sans text-md text-tx-2 transition hover:border-bd-focus hover:text-tx" id="akClose" aria-label="关闭"><svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg></button>
+    </div>
+    <div class="modal-body flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
+      <p class="text-sm leading-[1.6] text-tx-2">给 Agent、脚本和远程机器上的命令行登录用。不会过期，随时可以吊销。</p>
+      <div class="hidden shrink-0 flex-col gap-2 rounded-md border border-green-r bg-green-g p-3" id="akNew">
+        <div class="text-sm font-semibold text-green">已创建。现在复制，关闭后看不到了。</div>
+        <div class="flex items-start gap-2">
+          <code class="min-w-0 flex-1 break-all rounded-sm border border-bd bg-bg-2 px-3 py-2 font-mono text-xs leading-[1.6] text-tx" id="akValue"></code>
+          <button type="button" class="copy-btn shrink-0 inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" id="akCopy">复制</button>
+        </div>
+        <div class="text-xs leading-[1.6] text-tx-2">在那台机器上运行 <code class="font-mono">onimg-agent auth key</code> 后粘贴，或设置环境变量 <code class="font-mono">ONIMG_TOKEN</code>。不要发到 AI 对话里。</div>
+      </div>
+      <div class="flex shrink-0 flex-col gap-2" id="akList" aria-live="polite"></div>
+      <form class="flex shrink-0 flex-col gap-3 border-t border-bd pt-4" id="akForm" novalidate>
+        <div class="text-md font-bold text-tx">新建 Key</div>
+        <div class="flex flex-col gap-1"><label class="text-2xs font-bold tracking-[.1em] text-tx-3" for="akName">名称</label><input class="w-full rounded-sm border border-bd bg-bg-2 px-3 py-2 font-sans text-sm text-tx outline-none transition focus:border-bd-focus focus:bg-bg focus:shadow-[0_0_0_3px_var(--color-brand-ring)] disabled:cursor-not-allowed disabled:text-tx-3" type="text" id="akName" maxlength="40" placeholder="例如：公司台式机" autocomplete="off"></div>
+        <div class="grid gap-3 md:grid-cols-2">
+          <div class="flex flex-col gap-1"><label class="text-2xs font-bold tracking-[.1em] text-tx-3" for="akScope">权限</label><select class="w-full rounded-sm border border-bd bg-bg-2 px-3 py-2 font-sans text-sm text-tx outline-none transition focus:border-bd-focus focus:bg-bg focus:shadow-[0_0_0_3px_var(--color-brand-ring)] disabled:cursor-not-allowed disabled:text-tx-3" id="akScope"><option value="write">读写</option><option value="read">只读</option></select></div>
+          <div class="flex flex-col gap-1"><label class="text-2xs font-bold tracking-[.1em] text-tx-3" for="akPwd">当前密码</label><input class="w-full rounded-sm border border-bd bg-bg-2 px-3 py-2 font-sans text-sm text-tx outline-none transition focus:border-bd-focus focus:bg-bg focus:shadow-[0_0_0_3px_var(--color-brand-ring)] disabled:cursor-not-allowed disabled:text-tx-3" type="password" id="akPwd" autocomplete="current-password"></div>
+        </div>
+        <div class="min-h-4 text-sm text-red" id="akErr" role="alert"></div>
+      </form>
+    </div>
+    <div class="sheet-foot flex shrink-0 justify-end gap-2 border-t border-bd px-5 py-3">
+      <button type="button" class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" id="akCancel">关闭</button>
+      <button type="submit" form="akForm" class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-transparent bg-accent px-3 py-2 text-sm font-semibold leading-tight text-tx-inv transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-bg-5 disabled:text-tx-3" id="akCreate">创建 Key</button>
+    </div>
+  </div>
+</div>
+
 <!-- Change Password Modal -->
 <div class="fixed inset-0 z-50 hidden items-end justify-center bg-overlay p-0 backdrop-blur-[8px] md:items-center md:p-6 [&.show]:flex" id="changePwdModal">
   <div class="flex w-full max-w-full max-h-[100dvh] flex-col overflow-hidden rounded-t-[24px] rounded-b-none border border-bd-2 bg-bg-4 shadow md:max-h-[96vh] md:max-w-[380px] md:rounded-lg">
@@ -1211,11 +1246,13 @@ export function renderPage(env = {}) {
             <div class="mt-1 text-xs font-medium text-tx-2">\${isAdminUser ? '管理员' : '普通用户'}</div>
           </div>
           <div class="flex flex-wrap gap-1 border-b border-bd px-3 py-2">\${buildPermBadges()}</div>
+          <button class="\${UD_ACTION}" id="apiKeyBtn"><svg class="h-4 w-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M4.5 6 6.5 8l-2 2M8.5 10.5h3"/></svg>API Key</button>
           \${!isAdminUser ? \`<button class="\${UD_ACTION}" id="changePwdBtn"><svg class="h-4 w-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="5" r="3.2"/><path d="M7.2 7.2 14 14M11 11l1.5-1.5M13 13l1.5-1.5"/></svg>修改密码</button>\` : ''}
           <button class="\${UD_ACTION_DANGER}" id="logoutBtn">退出登录</button>
         </div>\`;
       document.getElementById('userChip').addEventListener('click', toggleUserMenu);
       document.getElementById('logoutBtn').addEventListener('click', logout);
+      document.getElementById('apiKeyBtn').addEventListener('click', openApiKeyModal);
       if (!isAdminUser) {
         document.getElementById('changePwdBtn').addEventListener('click', () => {
           document.getElementById('userDropdown').classList.remove('show');
@@ -1412,7 +1449,7 @@ export function renderPage(env = {}) {
   // 关闭路径很多（关闭按钮 / 点遮罩 / Esc / 异步回调），统一观察而不是逐个包。
   (function initOverlayScrollLock() {
     const ids = ['pageModal','projectModal','groupModal','importModal','pageMoveModal',
-      'tagModal','trashModal','changePwdModal','userProtoVersionModal','protoEditModal',
+      'tagModal','trashModal','changePwdModal','apiKeyModal','userProtoVersionModal','protoEditModal',
       'protoUpdateModal','lightbox','loginOverlay'];
     const watched = ids.map(id => document.getElementById(id)).filter(Boolean);
     // 登录层用 style.display 控制：只有**显式**设成 flex/block 才算打开。
@@ -3597,7 +3634,8 @@ export function renderPage(env = {}) {
         unzip: _unzipBytes, authToken: token, fetchImpl: fetch,
         initUrl: '/upload/proto/init', filesUrl: '/upload/proto/files', finalizeUrl: '/upload/proto/finalize',
       });
-      resetProg(); toast('上传成功！');
+      resetProg();
+      toast(result.skippedHidden ? '上传成功！已跳过 ' + result.skippedHidden + ' 个隐藏文件（如 .env）' : '上传成功！');
       pendingProtoFile = null; pendingProtoFolderFiles = null;
       protoDropZone.querySelector('p').textContent = '点击选择 ZIP 文件，或拖拽文件夹到此处';
       document.getElementById('protoTitle').value = '';
@@ -4109,7 +4147,7 @@ export function renderPage(env = {}) {
       bar.style.width = '100%'; pctEl.textContent = '100%';
       resetProg();
       document.getElementById('protoUpdateModal').classList.remove('show');
-      toast('版本已更新！');
+      toast(result.skippedHidden ? '版本已更新！已跳过 ' + result.skippedHidden + ' 个隐藏文件（如 .env）' : '版本已更新！');
       pendingUpdateFile = null; pendingUpdateFolderFiles = null;
       // Optimistic local update for the updated proto
       const idx = userProtos.findIndex(p => p.protoId === editingProtoId);
@@ -4135,6 +4173,118 @@ export function renderPage(env = {}) {
   ['protoUpdateClose','protoUpdateCancel'].forEach(id =>
     document.getElementById(id).addEventListener('click', () => document.getElementById('protoUpdateModal').classList.remove('show'))
   );
+
+  // ── API Key ──
+  // akSecretId 非空 = 明文还在屏幕上：点遮罩 / Esc 不关，避免手滑丢掉只显示一次的 Key
+  var akSecretId = '';
+  function akEl(id) { return document.getElementById(id); }
+  function akHideSecret() {
+    akSecretId = '';
+    akEl('akValue').textContent = '';
+    akEl('akCopy').dataset.copy = '';
+    akEl('akNew').classList.add('hidden');
+    akEl('akNew').classList.remove('flex');
+  }
+  function closeApiKeyModal() {
+    akHideSecret();
+    akEl('akForm').reset();
+    akEl('akErr').textContent = '';
+    akEl('apiKeyModal').classList.remove('show');
+  }
+  function openApiKeyModal() {
+    akEl('userDropdown').classList.remove('show');
+    akEl('userChip').classList.remove('open');
+    closeApiKeyModal();
+    akEl('apiKeyModal').classList.add('show');
+    akLoad();
+  }
+  function akNote(text) { return '<div class="py-3 text-center text-sm text-tx-3">' + esc(text) + '</div>'; }
+  function akListError(msg) {
+    akEl('akList').innerHTML = '<div class="flex items-center justify-between gap-3 text-sm text-red"><span>列表加载失败：' + esc(msg) + '</span>'
+      + '<button type="button" class="inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx" id="akRetry">重试</button></div>';
+  }
+  function akApplyAccess(level) {
+    const off = level === 'off';
+    akEl('akScope').options[0].disabled = level !== 'write';
+    if (level === 'read') akEl('akScope').value = 'read';
+    ['akName', 'akScope', 'akPwd', 'akCreate'].forEach(id => { akEl(id).disabled = off; });
+    if (off) akEl('akErr').textContent = '该账号未开放 Agent 访问，请联系管理员。';
+    else if (level === 'read') akEl('akErr').textContent = '';
+  }
+  function akRender(keys) {
+    akEl('akList').innerHTML = keys.length ? keys.map(k =>
+      '<div class="flex items-center gap-3 rounded-md border border-bd bg-bg-3 px-3 py-2">'
+      + '<div class="min-w-0 flex-1"><div class="truncate text-sm font-semibold text-tx">' + esc(k.name) + '</div>'
+      + '<div class="text-xs text-tx-3">' + (k.scope === 'read' ? '只读' : '读写') + '，尾号 ' + esc(k.last4) + '，' + fmtDate(k.createdAt) + ' 创建</div></div>'
+      + '<button type="button" class="ak-revoke shrink-0 inline-flex min-h-8 items-center justify-center gap-2 rounded-sm border border-bd bg-bg-4 px-3 py-2 text-sm font-semibold leading-tight text-tx-2 transition hover:border-bd-2 hover:bg-bg-hover hover:text-tx hover:text-red" data-id="' + escAttr(k.id) + '" data-name="' + escAttr(k.name) + '">吊销</button></div>'
+    ).join('') : akNote('还没有 Key。');
+  }
+  async function akLoad() {
+    akEl('akList').innerHTML = akNote('加载中…');
+    try {
+      const res = await fetch('/api/keys', { headers: { Authorization: 'Bearer ' + token } });
+      if (!(await guardAuth(res))) return closeApiKeyModal();
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) return akListError(d.error || ('HTTP ' + res.status));
+      akApplyAccess(d.apiAccess);
+      akRender(d.keys || []);
+    } catch { akListError('网络错误'); }
+  }
+  ['akClose', 'akCancel'].forEach(id => akEl(id).addEventListener('click', closeApiKeyModal));
+  akEl('apiKeyModal').addEventListener('click', e => {
+    if (e.target === akEl('apiKeyModal') && !akSecretId) closeApiKeyModal();
+  });
+  akEl('akList').addEventListener('click', async e => {
+    if (e.target.closest('#akRetry')) return akLoad();
+    const btn = e.target.closest('.ak-revoke');
+    if (!btn) return;
+    if (!confirm('吊销「' + btn.dataset.name + '」？正在用它的机器会立刻失去访问权限，无法恢复。')) return;
+    btn.disabled = true; btn.textContent = '吊销中…';
+    try {
+      const res = await fetch('/api/keys/' + btn.dataset.id, { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+      if (!(await guardAuth(res))) return closeApiKeyModal();
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { toast(d.error || '吊销失败', 'error'); btn.disabled = false; btn.textContent = '吊销'; return; }
+      toast('已吊销');
+      if (btn.dataset.id === akSecretId) akHideSecret();
+      akLoad();
+    } catch {
+      toast('吊销失败：网络错误', 'error');
+      btn.disabled = false; btn.textContent = '吊销';
+    }
+  });
+  akEl('akForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = akEl('akName').value.trim();
+    const scope = akEl('akScope').value;
+    const password = akEl('akPwd').value;
+    const err = akEl('akErr');
+    err.textContent = '';
+    if (!name) { err.textContent = '请给 Key 起个名称'; akEl('akName').focus(); return; }
+    if (!password) { err.textContent = '请输入当前密码'; akEl('akPwd').focus(); return; }
+    const btn = akEl('akCreate');
+    btn.disabled = true; btn.textContent = '创建中…';
+    try {
+      const res = await fetch('/api/keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ name, scope, password }),
+      });
+      if (!(await guardAuth(res))) return closeApiKeyModal();
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { err.textContent = d.error || '创建失败'; return; }
+      akSecretId = d.id;
+      akEl('akValue').textContent = d.key;
+      akEl('akCopy').dataset.copy = d.key;
+      akEl('akNew').classList.remove('hidden');
+      akEl('akNew').classList.add('flex');
+      akEl('akName').value = '';
+      akEl('akPwd').value = '';
+      akEl('akNew').scrollIntoView({ block: 'nearest' });
+      akLoad();
+    } catch { err.textContent = '创建失败：网络错误'; }
+    finally { btn.disabled = false; btn.textContent = '创建 Key'; }
+  });
 
   // ── Change Password ──
   function closeChangePwdModal() { document.getElementById('changePwdModal').classList.remove('show'); }
@@ -4205,6 +4355,7 @@ export function renderPage(env = {}) {
         const el = document.getElementById(id); if (el) el.classList.remove('show');
       });
       closeChangePwdModal();
+      if (!akSecretId) closeApiKeyModal();
       document.getElementById('loginOverlay').style.display = 'none';
     }
     if (!lb.classList.contains('show')) return;

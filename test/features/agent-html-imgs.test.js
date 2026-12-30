@@ -1,5 +1,5 @@
 // onimg-agent HTML 本地图片外链化的逻辑回归：用真 Python 解释器验证收集/替换/上传链路。
-// 与 src/agent-cli.generated.js 的构建产物无关，直接测 scripts/onimg-agent.py 源文件。
+// 与 src/agent-cli.generated.js 的构建产物无关，直接测 skills/onimg/scripts/onimg-agent.py 源文件。
 import { describe, test, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';

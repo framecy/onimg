@@ -17,54 +17,43 @@ description: >-
 **不要手写 curl 去拼接口**：分片上传、增量覆盖、token 续期、并发下载都已经在
 CLI 里做对了。Agent 的职责是选命令、看结果、决定下一步。
 
-## 0. 装（只做一次，AI 可自助完成）
+## 0. 找到脚本（不用单独安装）
 
-用户只给仓库地址 `https://github.com/framecy/onimg` 时，Agent 自己按下图装完，
-不要让用户手动复制命令、不要先问「装没装」——能自助就自助。
-
-**前置（缺一不可，缺了就地补，不要直接报错）**：`python3`、`curl`、可写目录
-`~/.local/bin`、能打开浏览器的环境（仅授权和登录那一步需要）、一个已开通
-Agent 访问的 Onimg 账号（管理员在后台「用户管理 → Agent / API」设为只读/读写；
-未开通时 `auth login` 会被服务端拒绝，要告诉用户找管理员开）。
+脚本随本 Skill 一起分发，就在本 Skill 目录的 `scripts/onimg-agent.py`
+（单文件、纯 Python 3 标准库，无 pip 依赖）。**下文写的 `onimg-agent` 一律指**：
 
 ```bash
-command -v python3 curl          # 缺哪个先装哪个（单文件、纯标准库，无 pip 依赖）
-mkdir -p ~/.local/bin
-# 方式 A（有线上实例时优先）：从服务器下发
-curl -fsSL https://img.diswant.space/scripts/onimg-agent.py -o ~/.local/bin/onimg-agent
-# 方式 B（只有仓库地址、或服务器不可达时）：AI 直接从 GitHub 仓库取
-curl -fsSL https://raw.githubusercontent.com/framecy/onimg/main/scripts/onimg-agent.py -o ~/.local/bin/onimg-agent
-chmod +x ~/.local/bin/onimg-agent
+python3 <本 Skill 目录>/scripts/onimg-agent.py
 ```
 
-Skill 文本本身也从仓库取，保存到 Agent 的技能目录后按本文执行：
+PATH 里已经有 `onimg-agent`（用 `install.sh` 装过）就直接用它。
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/framecy/onimg/main/skills/onimg/SKILL.md -o /tmp/onimg-SKILL.md
+onimg-agent --version     # 能输出版本号即可用
 ```
 
-装完立刻验（`~/.local/bin` 不在 PATH 时用全路径 `~/.local/bin/onimg-agent`）：
+**目录里只有 `SKILL.md`、没有脚本时**（有人只拷了这一个文件），Agent 自己补齐，
+不要让用户手动复制命令：
 
 ```bash
-onimg-agent --help        # 能出帮助即装好
-onimg-agent --version
+mkdir -p <本 Skill 目录>/scripts
+# 先从服务器取，取不到才从仓库取
+curl -fsSL https://img.diswant.space/scripts/onimg-agent.py -o <本 Skill 目录>/scripts/onimg-agent.py \
+  || curl -fsSL https://raw.githubusercontent.com/framecy/onimg/main/skills/onimg/scripts/onimg-agent.py -o <本 Skill 目录>/scripts/onimg-agent.py
 ```
+
+整个 Skill（说明 + 脚本）一条命令安装 / 更新：`npx skills add framecy/onimg`。
+
+**前置**：`python3`；一个已开通 Agent 访问的 Onimg 账号（管理员在后台
+「用户管理 → Agent / API」设为只读/读写；未开通时授权会被服务端拒绝，要告诉用户
+找管理员开）。
 
 **配置（默认不用配）**：未写配置时默认连 `https://img.diswant.space`，自建实例
 用环境变量 `ONIMG_URL=<你的域名>` 或写 `~/.config/onimg/config`（一行
-`ONIMG_URL=<域名>`）。`onimg-agent auth status --json` 能返回 JSON 即通路正常；
-未登录按 §1 授权（浏览器回调，用户自己登录，不要索要密码）。
+`ONIMG_URL=<域名>`）。
 
-**保持最新**：脚本本身就是服务器下发的静态资源，一条命令自更新（会先校验语法，
-再原子替换，半截文件不会覆盖掉自己）：
-
-```bash
-onimg-agent update --json      # {"changed": true, "from": "1.0.0", "to": "1.1.0"}
-onimg-agent --version
-```
-
-Skill 文本本身不会自动更新——它只是本地的一份说明书。命令有变化时重新拉取
-（仓库路径即上文的 raw 链接，`skills/onimg/SKILL.md`）。
+**保持最新**：`onimg-agent update` 从服务器拉最新脚本（先校验语法再原子替换，
+服务器上的版本更旧时不会替换）。说明文本用 `npx skills update` 更新。
 
 ## 1. 黄金原则（先读这三条，路径都从这来）
 
@@ -94,7 +83,7 @@ Skill 文本本身不会自动更新——它只是本地的一份说明书。�
 onimg-agent auth status --json
 ```
 
-- `loggedIn: true` 且 scope 够用 → 直接干活（`auth status` 是本地解析，极快）
+- `loggedIn: true` 且 scope 够用 → 直接干活（浏览器授权时本地解析，极快；API Key 时问一次服务器）
 - 写任务但 `scope: read` → 先 `auth login --scope write`（见下），别先跑写命令碰 403
 - 退出码 3 / `loggedIn: false` → 需要授权：
 
@@ -104,6 +93,14 @@ onimg-agent auth login --scope write --json   # 只读任务用 --scope read
 
 这条会打印一个授权 URL（`--json` 时打在 **stderr**）并等待浏览器回调，最多 180 秒。
 **把 URL 原样给用户，让用户自己在浏览器里登录**——不要询问、不要记录账号密码。
+
+**没有浏览器的环境**（SSH、容器、云端），或不想每 7 天重新授权：用 API Key。
+让用户在网页端「账号菜单 → API Key」创建（长期有效，可单独吊销），然后二选一：
+
+- 用户在**自己的终端**运行 `onimg-agent auth key`，按提示粘贴（不回显）
+- 给运行环境设置环境变量 `ONIMG_TOKEN=<Key>`
+
+**不要让用户把 Key 发到对话里**，也不要把它写进命令行参数或任何项目文件。
 
 | 任务 | scope |
 |---|---|
@@ -262,6 +259,8 @@ onimg-agent versions <protoId> --json   # 只看版本元数据，不拉历史�
 ```
 
 - 返回 `protoId` / `url` / `version` / `files` 即完成，不重查。
+- **原型内容匿名可访问**。以 `.` 开头的文件和目录（`.env`、`.git` 等）不会上传，
+  返回里有 `skippedHidden` 时要告诉用户跳过了哪些。
 - 大目录先看总大小（`du -sh`），超站点单文件上限先拆包/压缩再传。
 - 历史版本只有元数据，文件字节已被覆盖——**不要承诺拉回旧版本**。
 - 原型只有一个整包重传路径，没有单文件编辑；页面改正文走 `edit page:`。
@@ -346,6 +345,24 @@ onimg-agent edit page:<slug> --group none --index-file /tmp/onimg-index.json --j
 - 刚新建的分组不在旧缓存里：先重拉一次索引（§1）再移动，别报「分组不在缓存里」
   就硬写。
 
+### 3.12 作为 MCP 服务器使用（可选）
+
+有终端的 Agent 直接用上面的命令即可。没有终端、或习惯「工具调用」的客户端，
+把同一个脚本以本地 MCP（stdio）方式接入，先按 §1 在本机登录好：
+
+```json
+{ "mcpServers": { "onimg": { "command": "python3", "args": ["/绝对路径/scripts/onimg-agent.py", "mcp"] } } }
+```
+
+Claude Code：`claude mcp add onimg -- python3 /绝对路径/scripts/onimg-agent.py mcp`
+
+工具：`onimg_status` / `onimg_search` / `onimg_get` / `onimg_upload_images` /
+`onimg_publish_page` / `onimg_upload_prototype` / `onimg_edit` / `onimg_delete`。
+上传类工具只传本机绝对路径，文件由本机直传服务器，内容不经过模型；
+`onimg_delete` 默认只预览，`confirm: true` 才执行。
+MCP 入口比命令行收得紧：读取对象不覆盖本机已有文件，页面只接受 md / txt / html，
+原型目录顶层要有 HTML。
+
 ## 4. 输出契约
 
 - 所有命令都支持 `--json`，加在子命令前后都行。**判断结果只看 JSON，不要 grep 中文输出。**
@@ -375,7 +392,7 @@ onimg-agent edit page:<slug> --group none --index-file /tmp/onimg-index.json --j
    `push page` 前先在缓存 `pages[].slug` 里查 slug 冲突。
 4. **写完信 JSON，不重查**：`push` / `edit` 返回 `ok:true` + `url` 就是成功，
    不再拉索引验证。需要写后状态时，用响应里的新 ref 补缓存。
-5. **token 不进对话**：不要 `cat ~/.config/onimg/token`，不要 echo，不要写进日志或文件。
+5. **凭证不进对话**：不要 `cat ~/.config/onimg/token` 或 `apikey`，不要 echo `ONIMG_TOKEN`，不要写进日志或文件。
 6. **不该改别人账号**：CLI 只能操作当前 token 所属账号。被要求「看看别人的」时说明做不到。
 7. **统计类数据拿不到**：访问量 / 额度面板只对管理员开放，普通账号的 `/api/index`
    不返回访问次数，不要向用户承诺。
@@ -387,6 +404,7 @@ onimg-agent edit page:<slug> --group none --index-file /tmp/onimg-index.json --j
 | 报错 | 原因 | 处理 |
 |---|---|---|
 | `未登录或 token 已过期` | token 失效 | `auth login` 重新授权 |
+| `API Key 无效、已吊销…` | Key 被吊销，或账号被停用 / Agent 访问被关闭 | 先让用户确认账号权限，需要时在网页端重新创建，再 `auth key` |
 | `该账号未开放 Agent 访问` | 管理员把 apiAccess 设成了 off | 告诉用户去后台「用户管理 → Agent / API」放开 |
 | `只读授权，不能执行写操作` | 当前是 read scope | 需要写就重新 `auth login --scope write` |
 | `403 This prototype is private` | 私有原型且不是属主 | 确认 token 是不是本人的；本人也该走 owner token |

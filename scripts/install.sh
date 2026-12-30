@@ -83,12 +83,18 @@ SCRIPT_SRC="$(dirname "${BASH_SOURCE[0]}" 2>/dev/null || echo '')"
 
 download_or_copy() {
   local name="$1" dest="$2"
-  if [[ -n "$SCRIPT_SRC" && -f "$SCRIPT_SRC/$name" ]]; then
-    cp "$SCRIPT_SRC/$name" "$dest"
+  # onimg-agent.py 随 Skill 分发，源码在 skills/onimg/scripts/
+  local local_src="$SCRIPT_SRC/$name" raw_url="$REPO_RAW/$name"
+  if [[ "$name" == "onimg-agent.py" ]]; then
+    local_src="$SCRIPT_SRC/../skills/onimg/scripts/$name"
+    raw_url="${REPO_RAW%/scripts}/skills/onimg/scripts/$name"
+  fi
+  if [[ -n "$SCRIPT_SRC" && -f "$local_src" ]]; then
+    cp "$local_src" "$dest"
   elif curl -fsSL "$ONIMG_URL/scripts/$name" -o "$dest"; then
     :
   else
-    curl -fsSL "$REPO_RAW/$name" -o "$dest"
+    curl -fsSL "$raw_url" -o "$dest"
   fi
   chmod +x "$dest"
 }

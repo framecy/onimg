@@ -189,7 +189,7 @@
 
 | 类型 | 判定 | 移动端形态 | 现有实例 |
 |---|---|---|---|
-| **Sheet（底部抽屉）** | 表单 3–8 个字段 | `items-end`，`rounded-t-xl`，`max-h-[92dvh]`，头/尾 sticky，内部滚动；下拉 8px 圆角 | 登录后的 projectModal(420)、groupModal(420)、pageMoveModal(420)、tagModal(420)、protoEditModal(480)、importModal(520)、changePwdModal(380) |
+| **Sheet（底部抽屉）** | 表单 3–8 个字段 | `items-end`，`rounded-t-xl`，`max-h-[92dvh]`，头/尾 sticky，内部滚动；下拉 8px 圆角 | 登录后的 projectModal(420)、groupModal(420)、pageMoveModal(420)、tagModal(420)、protoEditModal(480)、importModal(520)、changePwdModal(380)、apiKeyModal(520) |
 | **Full（全屏）** | 需要长时间编辑或列表很长 | `inset-0 h-[100dvh] rounded-none`；顶部工具栏 48；底部主操作固定 | pageModal(960 编辑器)、trashModal(760)、userProtoVersionModal(860)、protoUpdateModal(520 可归 Sheet) |
 | **Sheet-Wide（全屏 sheet）** | 内容宽但有结构（表格/统计） | 上圆角 + `h-[92dvh]`，内容区可横滑 | 统计弹层 680、版本历史 860 |
 
@@ -312,6 +312,7 @@
 | F-1 | protoEditModal 编辑原型（密码 + 有效期） | `src/page.js:437` | 480 | Sheet |
 | F-2 | protoUpdateModal 更新原型内容 | `src/page.js:473` | 520 | Sheet |
 | F-3 | changePwdModal 修改密码 | `src/page.js:503` | 380 | Sheet |
+| F-3a | apiKeyModal API Key（列表 + 新建；明文显示期间点遮罩不关） | `src/page.js` | 520 | Sheet |
 | F-4 | userProtoVersionModal 版本历史 | `src/page.js:523` | 860 | Full（时间线） |
 | F-5 | lightbox 图片查看 | `src/page.js:547` | 760 | Full + 手势 |
 | F-6 | pageModal 页面编辑器 | `src/page.js:568` | 960 | Full（已有 `100dvh`） |

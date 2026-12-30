@@ -342,7 +342,13 @@ GET /auth/device?callback=http://localhost:<PORT>/cb
 
 ### 安装
 
-前置：`python3`、`curl`、可写目录 `~/.local/bin`、能打开浏览器的环境（仅授权时需要）、
+作为 Agent Skill 使用时，一条命令即可，脚本随 Skill 一起装：
+
+```bash
+npx skills add framecy/onimg
+```
+
+想单独装命令行时按下面做。前置：`python3`、`curl`、可写目录 `~/.local/bin`、能打开浏览器的环境（仅授权时需要）、
 一个已开通 Agent 访问的账号（管理员在后台「用户管理 → Agent / API」设为只读/读写）。
 
 最省事的一条（`onimg`、`onimg-upload`、`onimg-agent` 三个一起装）：
@@ -358,15 +364,14 @@ mkdir -p ~/.local/bin
 # 从线上服务器取（有实例时优先）
 curl -fsSL https://img.diswant.space/scripts/onimg-agent.py -o ~/.local/bin/onimg-agent
 # 或从 GitHub 仓库取（AI 只拿到仓库地址 https://github.com/framecy/onimg 时用）
-curl -fsSL https://raw.githubusercontent.com/framecy/onimg/main/scripts/onimg-agent.py -o ~/.local/bin/onimg-agent
+curl -fsSL https://raw.githubusercontent.com/framecy/onimg/main/skills/onimg/scripts/onimg-agent.py -o ~/.local/bin/onimg-agent
 chmod +x ~/.local/bin/onimg-agent
 onimg-agent --help    # 能出帮助即装好；未写配置时默认连 https://img.diswant.space
 ```
 
 把仓库地址 `https://github.com/framecy/onimg` 直接交给 AI 时，AI 按
 [`skills/onimg/SKILL.md`](https://github.com/framecy/onimg/blob/main/skills/onimg/SKILL.md)
-第 0 节自助安装：查前置 → 从仓库 raw 拉 `SKILL.md` 和 `scripts/onimg-agent.py` →
-装到 `~/.local/bin` → `onimg-agent --help` 自检 → 走下面的浏览器授权。
+第 0 节自助完成。
 
 ### 授权（只读 / 读写）
 
@@ -378,6 +383,34 @@ onimg-agent auth status --json
 
 授权走与 CLI 相同的浏览器设备授权页，页面上会明示「本次申请权限：只读 / 读写」。
 只读 token 在服务端拒绝一切写操作，不是前端约束。
+
+### API Key（长期凭证）
+
+适合 SSH、容器、云端等打不开浏览器的环境，也免去每 7 天重新授权。
+
+1. 网页端登录 → 账号菜单 → **API Key** → 起名、选只读或读写、输入当前密码
+2. Key 只显示一次。在目标机器上二选一：
+   - `onimg-agent auth key`，按提示粘贴（存到 `~/.config/onimg/apikey`，权限 600，只发给保存时的那台服务器）
+   - 设置环境变量 `ONIMG_TOKEN=<Key>`
+3. 不用了就在同一个弹层里吊销，立即失效
+
+限制：每个账号最多 20 个；Key 只能操作本人名下内容（管理员签发的也一样）；
+账号停用或「Agent / API」设为关闭时立即失效，设为只读时 Key 也只读。
+**改密码不会吊销已有的 Key。**
+
+### 本地 MCP
+
+```bash
+onimg-agent mcp      # stdio，由 MCP 客户端拉起
+```
+
+```json
+{ "mcpServers": { "onimg": { "command": "python3", "args": ["/绝对路径/onimg-agent.py", "mcp"] } } }
+```
+
+先在本机用 `auth login` 或 `auth key` 登录好。工具与 CLI 子命令一一对应到任务：
+`onimg_status / search / get / upload_images / publish_page / upload_prototype / edit / delete`。
+上传只传本机路径，文件内容不经过模型；删除默认只预览。
 
 ### 常用命令
 

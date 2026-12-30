@@ -11,6 +11,8 @@ import { cfBump, cfDay } from './admin/cfCounters.js';
 import { listAllKeys } from './kv-list.js';
 import { handleListUsers, handleCreateUser, handleUpdateUser, handleDeleteUser } from './admin/users.js';
 import { handleGetConfig, handleUpdateConfig } from './admin/config-handler.js';
+import { isHiddenPath } from './proto/hidden.js';
+import { handleListApiKeys, handleCreateApiKey, handleRevokeApiKey } from './api-keys-routes.js';
 import { handleUserLogin, verifyUserToken, getUserQuotaInfo, getUploadLimits, getUser, putUser, hashPassword, randomSalt } from './user-auth.js';
 import { handleAgentIndex } from './agent/index.js';
 import { servePage } from './pages/handler.js';
@@ -132,6 +134,35 @@ export default {
         const user = await verifyUserToken(request, env);
         if (!user) return withCors(Response.json({ error: 'Unauthorized' }, { status: 401 }), request);
         return withCors(Response.json(await getUploadLimits(env)), request);
+      }
+
+      // 当前凭证是谁、能做什么（CLI 用 API Key 时靠它显示状态）
+      if (method === 'GET'   && path === '/auth/whoami') {
+        const user = await verifyUserToken(request, env);
+        if (!user) return withCors(Response.json({ error: 'Unauthorized' }, { status: 401 }), request);
+        return withCors(Response.json({
+          username: user.username,
+          scope: user.scope,
+          via: user.apiKey ? 'api_key' : 'token',
+          keyName: user.apiKey?.name ?? null,
+        }), request);
+      }
+
+      // ── API Key 管理（只认网页登录态）────────────────────────────────────────
+      if (method === 'GET'    && path === '/api/keys') return withCors(await handleListApiKeys(request, env), request);
+      if (method === 'POST'   && path === '/api/keys') {
+        const actor = await resolveActorName(request, env);
+        const res = await handleCreateApiKey(request, env);
+        const body = await res.clone().json().catch(() => ({}));
+        ctx.waitUntil(logAudit(env.STATS, { action: 'apikey.create', actor, target: body?.name, status: res.status < 400 ? 'ok' : 'fail', ip: clientIp(request) }));
+        return withCors(res, request);
+      }
+      if (method === 'DELETE' && path.startsWith('/api/keys/')) {
+        const actor = await resolveActorName(request, env);
+        const res = await handleRevokeApiKey(request, env, path.slice('/api/keys/'.length));
+        const body = await res.clone().json().catch(() => ({}));
+        ctx.waitUntil(logAudit(env.STATS, { action: 'apikey.revoke', actor, target: body?.name, status: res.status < 400 ? 'ok' : 'fail', ip: clientIp(request) }));
+        return withCors(res, request);
       }
 
       // ── Agent / Skill 检索入口 ───────────────────────────────────────────────
@@ -267,7 +298,7 @@ export default {
           const protoId   = rest.slice(0, lastSlash);
           const verToken  = rest.slice(lastSlash + 1);
           const files = await env.STATS.get(`proto:vfiles:${protoId}:${verToken}`, 'json');
-          return withCors(Response.json({ files: files ?? null, version: verToken }), request);
+          return withCors(Response.json({ files: files?.filter(p => !isHiddenPath(p)) ?? null, version: verToken }), request);
         }
         // 后台原型仅作管理（列表 / 删除 / 改元信息 / 统计 / 版本），不提供上传：
         // 上传走用户端 /upload/proto 通道。
@@ -513,7 +544,7 @@ async function protoVfilesHandler(request, env, tail) {
   const meta = await env.STATS.get(`proto:${protoId}`, 'json');
   if (!meta || meta.owner !== user.username) return Response.json({ error: 'Forbidden' }, { status: 403 });
   const files = await env.STATS.get(`proto:vfiles:${protoId}:${verToken}`, 'json');
-  return Response.json({ files: files ?? null });
+  return Response.json({ files: files?.filter(p => !isHiddenPath(p)) ?? null });
 }
 
 async function protoVersionDeleteHandler(request, env, tail) {
@@ -564,6 +595,7 @@ async function protoFinalizeHandler(request, env) {
 async function handleChangePassword(request, env) {
   const user = await verifyUserToken(request, env);
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  if (user.apiKey) return Response.json({ error: 'API Key 不能修改密码，请在网页端操作' }, { status: 403 });
 
   let body;
   try { body = await request.json(); } catch { return Response.json({ error: 'Invalid JSON' }, { status: 400 }); }

@@ -4,6 +4,9 @@
 和 ~/.local/bin/onimg（交互式菜单，给人用）共用同一份配置与 token：
   ~/.config/onimg/config   ONIMG_URL=<服务器地址>
   ~/.config/onimg/token    JWT（600 权限）
+  ~/.config/onimg/apikey   长期 API Key（600 权限，只有本脚本读，绑定服务器地址）
+
+`onimg-agent mcp` 以本地 stdio MCP 服务器运行，工具背后就是这些子命令。
 
 设计约束（改这个文件前先读）：
   · 只用 Python 3 标准库，单文件分发，不做版本依赖。
@@ -15,15 +18,18 @@
 
 import os, sys, json, time, base64, argparse, mimetypes, webbrowser, threading, re
 import urllib.request, urllib.parse, urllib.error, http.server, http.client, socket, zipfile, tempfile
+import getpass, shutil, subprocess
 from concurrent.futures import ThreadPoolExecutor
 
-AGENT_VERSION = '1.4.0'
+AGENT_VERSION = '1.5.0'
 
 EXIT_OK, EXIT_ERR, EXIT_USAGE, EXIT_AUTH, EXIT_PARTIAL = 0, 1, 2, 3, 4
 
 _cfg_dir = os.path.join(os.environ.get('XDG_CONFIG_HOME', os.path.expanduser('~/.config')), 'onimg')
 CONFIG_FILE = os.path.join(_cfg_dir, 'config')
 TOKEN_FILE = os.path.join(_cfg_dir, 'token')
+KEY_FILE = os.path.join(_cfg_dir, 'apikey')
+API_KEY_PREFIX = 'oik_'
 DEFAULT_URL = 'https://img.diswant.space'
 
 
@@ -50,20 +56,39 @@ def save_config(cfg):
         f.write('ONIMG_URL=%s\n' % cfg['ONIMG_URL'])
 
 
+def load_api_key():
+    """读本机保存的 API Key。Key 长期有效，只发给保存时的那台服务器 ——
+    ONIMG_URL 被改到别处时当作没有，避免把它带给陌生地址。"""
+    try:
+        with open(KEY_FILE, encoding='utf-8') as f:
+            server, _, key = f.read().strip().partition('\n')
+    except OSError:
+        return ''
+    return key.strip() if server == load_config()['ONIMG_URL'] else ''
+
+
 def load_token():
+    """优先级：环境变量 ONIMG_TOKEN（可以是 API Key）> 本机 API Key > 浏览器授权 token。"""
     if os.environ.get('ONIMG_TOKEN'):
         return os.environ['ONIMG_TOKEN'].strip()
+    key = load_api_key()
+    if key:
+        return key
     if not os.path.exists(TOKEN_FILE):
         return ''
     with open(TOKEN_FILE, encoding='utf-8') as f:
         return f.read().strip()
 
 
-def save_token(token):
+def _write_private(path, text):
     os.makedirs(_cfg_dir, mode=0o700, exist_ok=True)
-    fd = os.open(TOKEN_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, 'w', encoding='utf-8') as f:
-        f.write(token)
+        f.write(text)
+
+
+def save_token(token):
+    _write_private(TOKEN_FILE, token)
 
 
 def token_claims(token):
@@ -243,8 +268,12 @@ def fail(args, msg, code=EXIT_ERR, extra=None):
 def translate_error(e, args):
     """把 ApiError 翻译成稳定退出码。401/403 分开，Agent 才能决定是重新授权还是换账号。"""
     if e.status == 401:
+        if load_token().startswith(API_KEY_PREFIX):
+            fail(args, 'API Key 无效、已吊销，或账号的 Agent 访问已关闭。请让账号主人在网页端确认，需要时重新创建后执行 auth key', EXIT_AUTH, {'status': 401})
         fail(args, '未登录或 token 已过期，请先执行 auth login', EXIT_AUTH, {'status': 401})
     if e.status == 403 and isinstance(e.body, dict) and e.body.get('code') == 'read_only_scope':
+        if load_token().startswith(API_KEY_PREFIX):
+            fail(args, '当前 API Key 是只读的，不能执行写操作；需要写权限请在网页端创建读写 Key，再执行 auth key', EXIT_AUTH)
         fail(args, '当前是只读授权，不能执行写操作；需要写权限请重新执行 auth login --scope write', EXIT_AUTH)
     if e.status == 403 and isinstance(e.body, dict) and e.body.get('code') == 'agent_access_denied':
         fail(args, '该账号未开放 Agent 访问，请联系管理员在后台开启', EXIT_AUTH)
@@ -280,9 +309,35 @@ class _CallbackHandler(http.server.BaseHTTPRequestHandler):
 
 def cmd_auth(args):
     if args.action == 'logout':
-        if os.path.exists(TOKEN_FILE):
-            os.remove(TOKEN_FILE)
-        emit(args, {'ok': True}, ['已退出登录'])
+        for path in (TOKEN_FILE, KEY_FILE):
+            if os.path.exists(path):
+                os.remove(path)
+        emit(args, {'ok': True}, ['已退出登录（本机凭证已删除；API Key 本身要在网页端吊销）'])
+
+    if args.action == 'key':
+        cfg = load_config()
+        base = args.url.rstrip('/') if args.url else cfg['ONIMG_URL']
+        # 不接受命令行参数传 Key：会留在 shell 历史和进程列表里
+        if sys.stdin.isatty():
+            key = getpass.getpass('粘贴 API Key（输入不回显）：').strip()
+        else:
+            key = sys.stdin.readline().strip()
+        if not key.startswith(API_KEY_PREFIX):
+            fail(args, '这不是 Onimg 的 API Key（应以 %s 开头）' % API_KEY_PREFIX, EXIT_USAGE)
+        try:
+            who = api('GET', '/auth/whoami', base=base, token=key)
+        except ApiError as e:
+            if e.status == 401:
+                fail(args, 'API Key 无效、已吊销，或账号的 Agent 访问已关闭', EXIT_AUTH)
+            raise
+        if not isinstance(who, dict) or not who.get('username'):
+            fail(args, '%s 不支持 API Key（服务端版本较旧）' % base)
+        if args.url:
+            cfg['ONIMG_URL'] = base
+            save_config(cfg)
+        _write_private(KEY_FILE, base + '\n' + key)
+        emit(args, {'ok': True, 'username': who['username'], 'scope': who.get('scope'), 'server': base},
+             ['已保存 API Key：%s（%s）' % (who['username'], '只读' if who.get('scope') == 'read' else '读写')])
 
     if args.action == 'status':
         tok = load_token()
@@ -290,6 +345,24 @@ def cmd_auth(args):
         if not tok:
             emit(args, {'ok': False, 'loggedIn': False, 'server': cfg['ONIMG_URL']},
                  ['未登录  (%s)' % cfg['ONIMG_URL']], EXIT_AUTH)
+        if tok.startswith(API_KEY_PREFIX):
+            # API Key 是随机串，身份只能问服务器
+            try:
+                who = api('GET', '/auth/whoami')
+            except ApiError as e:
+                if e.status != 401:
+                    raise
+                emit(args, {'ok': False, 'loggedIn': False, 'server': cfg['ONIMG_URL'], 'via': 'api_key'},
+                     ['API Key 无效、已吊销，或账号的 Agent 访问已关闭  (%s)' % cfg['ONIMG_URL']], EXIT_AUTH)
+            emit(args, {'ok': True, 'loggedIn': True, 'server': cfg['ONIMG_URL'], 'agentVersion': AGENT_VERSION,
+                        'username': who.get('username'), 'scope': who.get('scope'), 'via': 'api_key',
+                        'keyName': who.get('keyName'), 'expiresAt': None, 'remainingHours': None}, [
+                '服务器  %s' % cfg['ONIMG_URL'],
+                '版本    v%s' % AGENT_VERSION,
+                '账号    %s' % who.get('username'),
+                '权限    %s' % ('只读' if who.get('scope') == 'read' else '读写'),
+                '凭证    API Key（%s），不过期' % (who.get('keyName') or '环境变量'),
+            ])
         claims = token_claims(tok)
         exp = (claims.get('exp') or 0) / 1000
         remaining = max(0, exp - time.time())
@@ -338,6 +411,9 @@ def cmd_auth(args):
     if not token:
         fail(args, '授权超时或未获取到 token', EXIT_AUTH)
     save_token(token)
+    # 同一台服务器上存着的旧 Key 优先级更高，不删掉的话这次授权等于没生效
+    if load_api_key():
+        os.remove(KEY_FILE)
     claims = token_claims(token)
     emit(args, {'ok': True, 'username': claims.get('username'), 'scope': claims.get('scope', scope), 'server': base},
          ['授权成功：%s（%s）' % (claims.get('username'), '只读' if claims.get('scope') == 'read' else '读写')])
@@ -370,6 +446,14 @@ def cmd_update(args):
         emit(args, {'ok': True, 'changed': False, 'version': AGENT_VERSION},
              ['已是最新（v%s）' % AGENT_VERSION])
 
+    # 随 Skill 安装的脚本可能比自建服务器上的新，不能「更新」成旧版
+    def ver_of(src):
+        m = re.search(r"AGENT_VERSION = '(\d+)\.(\d+)\.(\d+)'", src)
+        return tuple(int(x) for x in m.groups()) if m else (0, 0, 0)
+    if ver_of(new_src) < ver_of("AGENT_VERSION = '%s'" % AGENT_VERSION):
+        emit(args, {'ok': True, 'changed': False, 'version': AGENT_VERSION, 'note': '服务器上的版本更旧，未替换'},
+             ['服务器上的版本比本地旧，保持 v%s' % AGENT_VERSION])
+
     tmp = target + '.new'
     with open(tmp, 'w', encoding='utf-8') as f:
         f.write(new_src)
@@ -381,7 +465,6 @@ def cmd_update(args):
     os.chmod(tmp, 0o755)
     os.replace(tmp, target)
 
-    import re
     m = re.search(r"AGENT_VERSION = '([^']+)'", new_src)
     ver = m.group(1) if m else 'unknown'
     emit(args, {'ok': True, 'changed': True, 'from': AGENT_VERSION, 'to': ver, 'path': target},
@@ -1037,6 +1120,63 @@ def push_page_images(args, content, base_dir):
 
 # ── 写操作 ───────────────────────────────────────────────────────────────────
 
+# ── 原型打包 ─────────────────────────────────────────────────────────────────
+# 原型内容匿名可访问，任一级以 . 开头的文件（.env / .git …）一律不上传。
+# 服务端也会过滤；这里再做一遍，是因为自建实例的服务端可能还没升级。
+
+def _is_hidden(rel):
+    return any(x.startswith('.') and x not in ('.', '..') for x in rel.replace('\\', '/').split('/'))
+
+
+def _is_junk(rel):
+    name = rel.rsplit('/', 1)[-1]
+    return rel.startswith('__MACOSX/') or name == '.DS_Store' or name.startswith('._')
+
+
+def _zip_directory(src, dest):
+    """打包目录，返回跳过的隐藏项（目录以 / 结尾）。"""
+    skipped = []
+    with zipfile.ZipFile(dest, 'w', zipfile.ZIP_DEFLATED) as z:
+        for root, dirs, files in os.walk(src):
+            def rel_of(n):
+                return os.path.relpath(os.path.join(root, n), src).replace(os.sep, '/')
+            skipped += [rel_of(d) + '/' for d in dirs if _is_hidden(d)]
+            dirs[:] = [d for d in dirs if not _is_hidden(d)]
+            for fn in files:
+                if _is_hidden(fn):
+                    if not _is_junk(rel_of(fn)):
+                        skipped.append(rel_of(fn))
+                    continue
+                z.write(os.path.join(root, fn), rel_of(fn))
+    return sorted(skipped)
+
+
+def _strip_hidden_from_zip(src, dest):
+    """zip 里有隐藏文件时写一份去掉它们的副本。返回跳过的条目；空列表 = 用原包。"""
+    def real_name(info):
+        # 没打 UTF-8 标记的包，zipfile 按 cp437 解名字；中文名要还原回 UTF-8
+        if info.flag_bits & 0x800:
+            return info.filename
+        try:
+            return info.filename.encode('cp437').decode('utf-8')
+        except UnicodeError:
+            return info.filename
+
+    try:
+        with zipfile.ZipFile(src) as zin:
+            entries = [(i, real_name(i)) for i in zin.infolist() if not i.filename.endswith('/')]
+            skipped = sorted(n for _i, n in entries if _is_hidden(n) and not _is_junk(n))
+            if not skipped:
+                return []
+            with zipfile.ZipFile(dest, 'w', zipfile.ZIP_DEFLATED) as zout:
+                for info, name in entries:
+                    if not _is_hidden(name):
+                        zout.writestr(name, zin.read(info))
+        return skipped
+    except (zipfile.BadZipFile, RuntimeError):     # 坏包 / 加密包：原样交给服务端报错
+        return []
+
+
 def cmd_push(args):
     if args.what == 'img':
         def run():
@@ -1124,19 +1264,15 @@ def cmd_push(args):
         src = args.files[0]
         if not os.path.exists(src):
             fail(args, '路径不存在：%s' % src, EXIT_ERR)
-        tmp = None
+        tmp = tempfile.NamedTemporaryFile(suffix='.zip', delete=False)
+        tmp.close()
+        zip_path = tmp.name
         if os.path.isdir(src):
-            tmp = tempfile.NamedTemporaryFile(suffix='.zip', delete=False)
-            tmp.close()
-            with zipfile.ZipFile(tmp.name, 'w', zipfile.ZIP_DEFLATED) as z:
-                for root, _dirs, files in os.walk(src):
-                    for fn in files:
-                        full = os.path.join(root, fn)
-                        rel = os.path.relpath(full, os.path.dirname(os.path.abspath(src)))
-                        z.write(full, rel.replace(os.sep, '/'))
-            zip_path = tmp.name
+            skipped = _zip_directory(src, zip_path)
         else:
-            zip_path = src
+            skipped = _strip_hidden_from_zip(src, zip_path)
+            if not skipped:
+                zip_path = src
         try:
             data = open(zip_path, 'rb').read()
             fields = {'title': args.title or os.path.basename(os.path.abspath(src)).replace('.zip', '')}
@@ -1145,12 +1281,16 @@ def cmd_push(args):
             if args.password:
                 fields['password'] = args.password
             r = api_form('/upload/proto', fields, {'file': (os.path.basename(src).replace('.zip', '') + '.zip', data, 'application/zip')})
-            emit(args, {'ok': True, 'protoId': r.get('protoId'), 'url': r.get('url'), 'version': r.get('version'),
-                        'files': r.get('fileCount'), 'bytes': r.get('totalSize')},
-                 ['已上传：%s  v%s  %d 文件' % (r.get('url'), r.get('version'), r.get('fileCount') or 0)])
+            info = {'ok': True, 'protoId': r.get('protoId'), 'url': r.get('url'), 'version': r.get('version'),
+                    'files': r.get('fileCount'), 'bytes': r.get('totalSize')}
+            lines = ['已上传：%s  v%s  %d 文件' % (r.get('url'), r.get('version'), r.get('fileCount') or 0)]
+            if skipped:
+                info['skippedHidden'] = skipped[:20]
+                info['skippedHiddenCount'] = len(skipped)
+                lines.append('已跳过隐藏文件（不会公开）：%s%s' % (', '.join(skipped[:5]), ' 等' if len(skipped) > 5 else ''))
+            emit(args, info, lines)
         finally:
-            if tmp:
-                os.unlink(tmp.name)
+            os.unlink(tmp.name)
     guard(run_proto, args)
 
 
@@ -1332,6 +1472,353 @@ def cmd_versions(args):
     guard(run, args)
 
 
+# ── MCP（本地 stdio）─────────────────────────────────────────────────────────
+#
+# `onimg-agent mcp`：给 MCP 客户端用。跑在用户本机，上传类工具只收**文件路径**，
+# 由本机读文件直传服务器 —— 图片不经过模型上下文，服务端也不需要 MCP 接口。
+#
+# 每个工具调用 = 用同一个脚本跑一次对应的子命令，权限、校验、退出码与命令行
+# 完全一致，不维护第二套实现。
+#
+# 只实现 initialize 握手（2025-11-25 及更早）。更新版规范的客户端探测到这类
+# 服务器后会回退到握手，见规范 transports/stdio 的 Backward Compatibility。
+
+MCP_PROTOCOLS = ('2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05')
+MCP_PAGE_INLINE_MAX = 100000
+MCP_CALL_TIMEOUT = 600
+MCP_INDEX_TTL = 120
+
+
+class McpToolError(Exception):
+    pass
+
+
+def _schema(props, required=()):
+    return {'type': 'object', 'properties': props, 'required': list(required), 'additionalProperties': False}
+
+
+_STR = {'type': 'string'}
+_BOOL = {'type': 'boolean'}
+_REF = {'type': 'string', 'description': 'kind:id，如 img:123-ab.png / page:weekly / proto:abc123，取自 onimg_search 的 ref'}
+_PATH = {'type': 'string', 'description': '本机绝对路径'}
+
+MCP_TOOLS = [
+    {'name': 'onimg_status', 'description': '当前登录的账号、权限（只读/读写）和服务器地址。',
+     'inputSchema': _schema({}), 'annotations': {'readOnlyHint': True}},
+    {'name': 'onimg_search', 'description': '按关键字查找本账号的图片、页面、原型、项目、分组，返回 ref。找对象时先用它。',
+     'inputSchema': _schema({
+         'query': {'type': 'string', 'description': '名称 / 标题 / 标签里的子串；不给则列出全部'},
+         'kind': {'type': 'string', 'enum': ['all', 'img', 'page', 'proto', 'project', 'group']},
+         'limit': {'type': 'integer', 'minimum': 1, 'maximum': 100, 'description': '默认 20'},
+         'refresh': {'type': 'boolean', 'description': '在网页端刚改过内容时传 true'},
+     }), 'annotations': {'readOnlyHint': True}},
+    {'name': 'onimg_get', 'description': '读取一个对象。页面不给 save_to 时直接返回正文；图片和原型必须给 save_to，下载到本机。',
+     'inputSchema': _schema({'ref': _REF, 'save_to': _PATH}, ['ref'])},
+    {'name': 'onimg_upload_images', 'description': '上传本机图片，返回直链。只传路径，不要把图片内容放进参数。图片直链任何人都能访问。',
+     'inputSchema': _schema({'paths': {'type': 'array', 'items': _PATH, 'minItems': 1}}, ['paths'])},
+    {'name': 'onimg_publish_page', 'description': '新建 Markdown / HTML 页面。file 与 content 二选一；用 content 时必须给 slug 和 type。'
+     'HTML 里引用的本机图片会自动上传并换成直链。',
+     'inputSchema': _schema({
+         'file': _PATH, 'content': _STR,
+         'type': {'type': 'string', 'enum': ['markdown', 'html']},
+         'title': _STR, 'slug': {'type': 'string', 'description': '链接后缀，对外分享用英文'},
+         'public': {'type': 'boolean', 'description': 'true = 出现在公开列表；false = 私有'},
+         'project': _STR, 'group': _STR,
+     }, ['public'])},
+    {'name': 'onimg_upload_prototype', 'description': '上传原型（本机目录或 zip）。给 id 是更新已有原型。'
+     '以 . 开头的隐藏文件不会上传，返回里的 skippedHidden 要告诉用户。',
+     'inputSchema': _schema({'path': _PATH, 'title': _STR, 'id': {'type': 'string', 'description': '要更新的原型 ID'}}, ['path'])},
+    {'name': 'onimg_edit', 'description': '改标题、标签、可见性或页面正文。正文三选一：content / file / replace。',
+     'inputSchema': _schema({
+         'ref': _REF, 'title': _STR, 'tags': {'type': 'array', 'items': _STR}, 'public': _BOOL,
+         'content': _STR, 'file': _PATH,
+         'replace': {'type': 'array', 'items': _schema({'old': _STR, 'new': _STR}, ['old', 'new'])},
+     }, ['ref']), 'annotations': {'destructiveHint': True}},
+    {'name': 'onimg_delete', 'description': '删除（进回收站，30 天内可在网页端恢复）。默认只预览清单；'
+     '把清单给用户确认后，才可带 confirm=true 再调一次。',
+     'inputSchema': _schema({'refs': {'type': 'array', 'items': _REF, 'minItems': 1}, 'confirm': _BOOL}, ['refs']),
+     'annotations': {'destructiveHint': True}},
+]
+
+
+def _mcp_str(a, key, required=False):
+    v = a.get(key)
+    if v is None or v == '':
+        if required:
+            raise McpToolError('缺少参数 %s' % key)
+        return None
+    if not isinstance(v, str):
+        raise McpToolError('参数 %s 应为字符串' % key)
+    return v
+
+
+def _mcp_path(value):
+    if not isinstance(value, str) or not value:
+        raise McpToolError('缺少文件路径')
+    p = os.path.expanduser(value)
+    if not os.path.isabs(p):
+        raise McpToolError('请给绝对路径：%s' % value)
+    return p
+
+
+def _mcp_ident(value, label):
+    if value in ('.', '..') or any(c in value for c in '/\\?#'):
+        raise McpToolError('%s 里不能有 / \\ ? #：%s' % (label, value))
+    return value
+
+
+# MCP 客户端可能没有终端权限，读写本机文件的口子要比命令行收得紧：
+# 页面只读文本文件、读取不覆盖已有文件、原型目录顶层要有 HTML。
+MCP_TEXT_EXTS = ('.md', '.markdown', '.txt', '.html', '.htm')
+
+
+def _mcp_text_path(value):
+    p = _mcp_path(value)
+    if not p.lower().endswith(MCP_TEXT_EXTS):
+        raise McpToolError('页面正文只接受 %s 文件：%s' % (' / '.join(MCP_TEXT_EXTS), value))
+    return p
+
+
+def _mcp_new_path(value):
+    p = _mcp_path(value)
+    if os.path.isdir(p) and not os.listdir(p):
+        return p
+    if os.path.lexists(p):
+        raise McpToolError('目标已存在，换一个路径（不会覆盖本机文件）：%s' % value)
+    return p
+
+
+def _mcp_proto_path(value):
+    p = _mcp_path(value)
+    if os.path.isfile(p):
+        if not p.lower().endswith('.zip'):
+            raise McpToolError('原型需要目录或 zip 文件：%s' % value)
+        return p
+    if not os.path.isdir(p):
+        raise McpToolError('路径不存在：%s' % value)
+    if not any(n.lower().endswith(('.html', '.htm')) for n in os.listdir(p)):
+        raise McpToolError('目录顶层没有 HTML 文件，请指向原型的发布目录（含 index.html 的那一层）：%s' % value)
+    return p
+
+
+def _mcp_ref(value):
+    kind, sep, ident = str(value).partition(':')
+    if not sep or not ident or kind not in ('img', 'page', 'proto', 'project', 'group'):
+        raise McpToolError('引用格式应为 kind:id（img / page / proto / project / group）：%s' % value)
+    _mcp_ident(ident, '引用')
+    return str(value)
+
+
+def _mcp_run(argv, stdin=None):
+    cmd = [sys.executable, os.path.abspath(__file__), '--json'] + argv
+    # 子进程绝不能继承本进程的 stdin —— 那是 MCP 的消息通道
+    feed = {'input': stdin} if stdin is not None else {'stdin': subprocess.DEVNULL}
+    try:
+        r = subprocess.run(cmd, capture_output=True, encoding='utf-8', timeout=MCP_CALL_TIMEOUT, **feed)
+    except subprocess.TimeoutExpired:
+        raise McpToolError('超过 %d 秒未完成。写操作可能已经生效，先用 onimg_search（refresh=true）核对再决定是否重试'
+                           % MCP_CALL_TIMEOUT)
+    try:
+        data = json.loads(r.stdout)
+    except ValueError:
+        raise McpToolError((r.stderr or r.stdout or '命令失败').strip()[-500:])
+    if r.returncode in (EXIT_OK, EXIT_PARTIAL):
+        return data
+    msg = data.get('error') or json.dumps(data, ensure_ascii=False)
+    if r.returncode == EXIT_AUTH:
+        msg += '\n请让用户在自己的终端运行（不要在对话里收密码或 Key）：python3 "%s" auth login 或 auth key' % os.path.abspath(__file__)
+    raise McpToolError(msg)
+
+
+def _mcp_tool(name, a, state):
+    if name == 'onimg_status':
+        return _mcp_run(['auth', 'status'])
+
+    if name == 'onimg_search':
+        kind = a.get('kind') or 'all'
+        if kind not in ('all', 'img', 'page', 'proto', 'project', 'group'):
+            raise McpToolError('kind 不支持：%s' % kind)
+        limit = max(1, min(int(a.get('limit') or 20), 100))
+        cache = os.path.join(state['dir'], 'index.json')
+        fresh = (not a.get('refresh') and time.time() - state['index_at'] < MCP_INDEX_TTL)
+        argv = ['ls', kind, '--index-file' if fresh else '--save-index', cache]
+        query = _mcp_str(a, 'query')
+        if query:
+            argv.append('--q=' + query)
+        data = _mcp_run(argv)
+        if not fresh:
+            state['index_at'] = time.time()
+        items = data.get('items', [])
+        return {'total': len(items), 'returned': min(len(items), limit), 'items': items[:limit]}
+
+    if name == 'onimg_get':
+        ref = _mcp_ref(_mcp_str(a, 'ref', True))
+        kind = ref.split(':', 1)[0]
+        if kind not in ('img', 'page', 'proto'):
+            raise McpToolError('只能读取 img / page / proto')
+        if a.get('save_to'):
+            return _mcp_run(['get', ref, '--output=' + _mcp_new_path(a['save_to'])])
+        if kind != 'page':
+            raise McpToolError('读取图片和原型需要 save_to（本机绝对路径）')
+        data = _mcp_run(['get', ref, '--output=-'])
+        content = data.get('content') or ''
+        if len(content) > MCP_PAGE_INLINE_MAX:
+            data.update(content=content[:MCP_PAGE_INLINE_MAX], truncated=True, totalChars=len(content),
+                        note='正文过长已截断；需要全文请带 save_to')
+        return data
+
+    # 以下都是写操作：无论成败，下次检索都重新拉索引
+    state['index_at'] = 0
+
+    if name == 'onimg_upload_images':
+        paths = a.get('paths')
+        if not isinstance(paths, list) or not paths:
+            raise McpToolError('paths 应为非空数组')
+        return _mcp_run(['push', 'img'] + [_mcp_path(p) for p in paths])
+
+    if name == 'onimg_publish_page':
+        if not isinstance(a.get('public'), bool):
+            raise McpToolError('public 必须明确给 true 或 false')
+        file, content = _mcp_str(a, 'file'), _mcp_str(a, 'content')
+        if bool(file) == bool(content):
+            raise McpToolError('file 与 content 二选一')
+        slug, page_type = _mcp_str(a, 'slug'), _mcp_str(a, 'type')
+        if slug:
+            _mcp_ident(slug, 'slug')
+        if content:
+            if not slug or page_type not in ('markdown', 'html'):
+                raise McpToolError('用 content 时必须给 slug 和 type（markdown / html）')
+            file = os.path.join(state['dir'], 'content.' + ('html' if page_type == 'html' else 'md'))
+            with open(file, 'w', encoding='utf-8') as f:
+                f.write(content)
+        else:
+            file = _mcp_text_path(file)
+        argv = ['push', 'page', file]
+        for key, value in (('title', _mcp_str(a, 'title') or (slug if content else None)), ('slug', slug),
+                           ('type', page_type), ('project', _mcp_str(a, 'project')), ('group', _mcp_str(a, 'group'))):
+            if value:
+                argv.append('--%s=%s' % (key, value))
+        if not a['public']:
+            argv.append('--private')
+        return _mcp_run(argv)
+
+    if name == 'onimg_upload_prototype':
+        argv = ['push', 'proto', _mcp_proto_path(a.get('path'))]
+        if _mcp_str(a, 'title'):
+            argv.append('--title=' + a['title'])
+        if _mcp_str(a, 'id'):
+            argv.append('--id=' + _mcp_ident(a['id'], 'id'))
+        data = _mcp_run(argv)
+        if str(data.get('url') or '').startswith('/'):
+            data['url'] = load_config()['ONIMG_URL'] + data['url']
+        return data
+
+    if name == 'onimg_edit':
+        ref = _mcp_ref(_mcp_str(a, 'ref', True))
+        argv, stdin = ['edit', ref], None
+        if a.get('title') is not None:
+            argv.append('--title=' + _mcp_str(a, 'title', True))
+        if a.get('tags') is not None:
+            if not isinstance(a['tags'], list):
+                raise McpToolError('tags 应为数组')
+            argv.append('--tags=' + ','.join(str(t) for t in a['tags']))
+        if a.get('public') is not None:
+            if not isinstance(a['public'], bool):
+                raise McpToolError('public 应为 true / false')
+            argv.append('--public' if a['public'] else '--private')
+        body = [k for k in ('content', 'file', 'replace') if a.get(k) is not None]
+        if len(body) > 1:
+            raise McpToolError('content / file / replace 只能给一个')
+        if body and not ref.startswith('page:'):
+            raise McpToolError('只有页面能改正文')
+        if a.get('file') is not None:
+            argv.append('--file=' + _mcp_text_path(a['file']))
+        elif a.get('content') is not None:
+            argv, stdin = argv + ['--stdin'], _mcp_str(a, 'content', True)
+        elif a.get('replace') is not None:
+            # 在这里替换而不是走 --replace old=new：HTML 里到处是等号
+            text = _mcp_run(['get', ref, '--output=-']).get('content') or ''
+            for pair in a['replace']:
+                old, new = pair.get('old'), pair.get('new')
+                if not old or not isinstance(new, str) or old not in text:
+                    raise McpToolError('原文里找不到要替换的内容：%s' % old)
+                text = text.replace(old, new)
+            argv, stdin = argv + ['--stdin'], text
+        return _mcp_run(argv, stdin=stdin)
+
+    if name == 'onimg_delete':
+        refs = a.get('refs')
+        if not isinstance(refs, list) or not refs:
+            raise McpToolError('refs 应为非空数组')
+        argv = ['rm'] + [_mcp_ref(r) for r in refs]
+        if a.get('confirm') is True:
+            argv.append('--yes')
+        return _mcp_run(argv)
+
+    raise McpToolError('没有这个工具：%s' % name)
+
+
+def _mcp_handle(line, state):
+    def error(mid, code, message):
+        return {'jsonrpc': '2.0', 'id': mid, 'error': {'code': code, 'message': message}}
+
+    try:
+        msg = json.loads(line)
+    except ValueError:
+        return error(None, -32700, 'Parse error')
+    if not isinstance(msg, dict):
+        return error(None, -32600, 'Invalid Request')
+    if 'id' not in msg or 'method' not in msg:
+        return None                                  # 通知，或客户端的响应
+    mid, method, params = msg['id'], msg['method'], msg.get('params') or {}
+    if not isinstance(params, dict):
+        return error(mid, -32602, 'Invalid params')
+
+    if method == 'initialize':
+        asked = params.get('protocolVersion')
+        result = {
+            'protocolVersion': asked if asked in MCP_PROTOCOLS else MCP_PROTOCOLS[0],
+            'capabilities': {'tools': {}},
+            'serverInfo': {'name': 'onimg', 'version': AGENT_VERSION},
+            'instructions': 'Onimg 图床与页面托管。先用 onimg_search 找对象；上传只传本机路径。',
+        }
+    elif method == 'ping':
+        result = {}
+    elif method == 'tools/list':
+        result = {'tools': MCP_TOOLS}
+    elif method == 'tools/call':
+        name, a = params.get('name'), params.get('arguments') or {}
+        if name not in [t['name'] for t in MCP_TOOLS] or not isinstance(a, dict):
+            return error(mid, -32602, 'Unknown tool or invalid arguments: %s' % name)
+        try:
+            data = _mcp_tool(name, a, state)
+            result = {'content': [{'type': 'text', 'text': json.dumps(data, ensure_ascii=False)}], 'isError': False}
+        except Exception as e:                       # 单个调用失败不能拖垮整个服务
+            result = {'content': [{'type': 'text', 'text': str(e) or type(e).__name__}], 'isError': True}
+    else:
+        return error(mid, -32601, 'Method not found: %s' % method)
+    return {'jsonrpc': '2.0', 'id': mid, 'result': result}
+
+
+def cmd_mcp(args):
+    try:
+        sys.stdin.reconfigure(encoding='utf-8')
+    except Exception:
+        pass
+    state = {'dir': tempfile.mkdtemp(prefix='onimg-mcp-'), 'index_at': 0}
+    try:
+        for line in sys.stdin:
+            if not line.strip():
+                continue
+            reply = _mcp_handle(line, state)
+            if reply is not None:
+                # 默认的 ensure_ascii 保证一条消息一定是一行
+                sys.stdout.write(json.dumps(reply) + '\n')
+                sys.stdout.flush()
+    finally:
+        shutil.rmtree(state['dir'], ignore_errors=True)
+
+
 # ── CLI ──────────────────────────────────────────────────────────────────────
 
 def build_parser():
@@ -1345,7 +1832,8 @@ def build_parser():
     sub = p.add_subparsers(dest='cmd', required=True)
 
     a = sub.add_parser('auth', help='登录 / 状态 / 退出', parents=[common])
-    a.add_argument('action', choices=['login', 'status', 'logout'])
+    a.add_argument('action', choices=['login', 'key', 'status', 'logout'],
+                   help='login=浏览器授权；key=保存 API Key（交互输入或从 stdin 读）')
     a.add_argument('--scope', choices=['read', 'write'], default='write', help='申请只读还是读写（默认读写）')
     a.add_argument('--url', help='服务器地址（首次使用或切换实例时）')
     a.set_defaults(func=cmd_auth)
@@ -1427,6 +1915,9 @@ def build_parser():
     v = sub.add_parser('versions', help='原型版本列表', parents=[common])
     v.add_argument('proto')
     v.set_defaults(func=cmd_versions)
+
+    m = sub.add_parser('mcp', help='以本地 MCP 服务器运行（stdio）')
+    m.set_defaults(func=cmd_mcp)
 
     u = sub.add_parser('update', help='把自己更新到服务器上的最新版', parents=[common])
     u.set_defaults(func=cmd_update)

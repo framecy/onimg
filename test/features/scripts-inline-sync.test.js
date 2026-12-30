@@ -1,7 +1,7 @@
 // 线上分发的脚本 = scripts/ 源文件，否则跑的是旧脚本。
 //
 // 两份脚本以字符串常量内联在 src/index.js（ONIMG_CLI_PY / TYPORA_UPLOAD_SH），
-// 运行时下发的是内联副本；onimg-agent.py 则走 `npm run build:agent` 生成
+// 运行时下发的是内联副本；skills/onimg/scripts/onimg-agent.py 则走 `npm run build:agent` 生成
 // src/agent-cli.generated.js。三种副本任何一处漂移，用户/Agent 拿到的都是旧脚本，
 // 而所有单元测试照样全绿 —— 这里把它们钉在一起。
 //
@@ -64,14 +64,14 @@ describe('脚本与线上副本一致性', () => {
     expect(inline === file, firstDiff(inline, file)).toBe(true);
   });
 
-  test('build:agent 产物与 scripts/onimg-agent.py 一致', async () => {
+  test('build:agent 产物与 skills/onimg/scripts/onimg-agent.py 一致', async () => {
     const genPath = path.join(root, 'src', 'agent-cli.generated.js');
     // 产物是 gitignore 的；没跑过 build:agent 就跳过（npm test / predeploy 会自动跑）
     if (!existsSync(genPath)) return;
     const { ONIMG_AGENT_PY } = await import(pathToFileURL(genPath).href);
-    const file = readFileSync(path.join(root, 'scripts', 'onimg-agent.py'), 'utf8');
+    const file = readFileSync(path.join(root, 'skills', 'onimg', 'scripts', 'onimg-agent.py'), 'utf8');
     expect(ONIMG_AGENT_PY === file,
-      `${firstDiff(ONIMG_AGENT_PY, file)}\n改了 scripts/onimg-agent.py 就要跑 npm run build:agent，`
+      `${firstDiff(ONIMG_AGENT_PY, file)}\n改了 skills/onimg/scripts/onimg-agent.py 就要跑 npm run build:agent，`
       + '否则 GET /scripts/onimg-agent.py 下发的还是旧脚本').toBe(true);
   });
 });

@@ -27,6 +27,9 @@ const IMAGE_SECURITY_HEADERS = {
 
 export async function handleGet(env, ctx, key, request) {
   if (!key) return new Response('Not Found', { status: 404 });
+  // 图片直链只能读图片。manifests/ 是原型的文件清单、proto/ 是原型本体（有自己的
+  // 访问控制），都不能从这条无鉴权的路由读出去。
+  if (/^\/*(manifests|proto)\//.test(key)) return new Response('Not Found', { status: 404 });
 
   // ── 边缘缓存 ────────────────────────────────────────────────────────────────
   // 图片 key 是不可变的随机串（内容永不改写），直链本来就公开（见文件顶部注释），

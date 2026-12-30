@@ -1,5 +1,6 @@
 import { unzipSync } from 'fflate';
 import { cfBump, cfMonth } from '../admin/cfCounters.js';
+import { isHiddenPath, isSystemJunk } from './hidden.js';
 
 const PROTO_MAX_SIZE_DEFAULT = 50 * 1024 * 1024; // 50 MB
 
@@ -280,6 +281,14 @@ export async function handleProtoUpload(request, env, owner) {
   const fixedFiles = {};
   for (const [p, data] of Object.entries(rawFiles)) fixedFiles[fixZipEncoding(p)] = data;
 
+  // 隐藏文件先拿掉：传上去会公开可访问，留着还会打乱下面「剥外层目录」的判断
+  let skippedHidden = 0;
+  for (const p of Object.keys(fixedFiles)) {
+    if (!isHiddenPath(p)) continue;
+    delete fixedFiles[p];
+    if (!isSystemJunk(p)) skippedHidden++;
+  }
+
   // Strip wrapper folders: 剥到出现根级 .html 为止（双层目录也能落平到入口层）
   const files = stripToEntryLevel(fixedFiles);
 
@@ -292,7 +301,11 @@ export async function handleProtoUpload(request, env, owner) {
   });
 
   if (!safePaths.length) {
-    return Response.json({ error: 'ZIP 中未找到有效文件' }, { status: 400 });
+    return Response.json({
+      error: skippedHidden
+        ? 'ZIP 里的文件都是隐藏文件或在隐藏目录下（以 . 开头），已全部忽略。请直接打包目录里的内容'
+        : 'ZIP 中未找到有效文件',
+    }, { status: 400 });
   }
 
   // Detect entry point
@@ -431,6 +444,7 @@ export async function handleProtoUpload(request, env, owner) {
     fileCount: safePaths.length,
     totalSize,
     version: newVersion,
+    ...(skippedHidden ? { skippedHidden } : {}),
   }, { status: existingMeta ? 200 : 201 });
 }
 
@@ -522,6 +536,7 @@ export async function handleProtoFileBatch(request, env, owner) {
   for (let i = 0; i < paths.length; i++) {
     const path = paths[i], file = files[i];
     if (!path || path.startsWith('/') || hasDotDotSegment(path) || path.endsWith('/')) continue;
+    if (isHiddenPath(path)) continue;
     if (path.startsWith('__MACOSX/') || path.includes('/.DS_Store') || path === '.DS_Store') continue;
     if (!file) continue;
     items.push([path, file, encs[i] === 'gzip' ? 'gzip' : '']);
@@ -575,7 +590,7 @@ export async function handleProtoFinalize(request, env, owner) {
   // 会被原样写进 vfiles（fileCount 虚高、列表里出现根本不存在的条目）。
   // 官方客户端自己会先过滤，但服务端不能只依赖调用方。
   const safePaths = (Array.isArray(filePaths) ? filePaths : [])
-    .filter(p => p && !String(p).startsWith('/') && !hasDotDotSegment(p) && !String(p).endsWith('/'));
+    .filter(p => p && !String(p).startsWith('/') && !hasDotDotSegment(p) && !String(p).endsWith('/') && !isHiddenPath(p));
 
   // 入口自洽校验：files 阶段已经把字节按这些键写进 R2 了，finalize 改不了键，
   // 所以只能在这里确认「上报的结构确实落在入口层」。

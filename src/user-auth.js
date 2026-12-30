@@ -1,5 +1,6 @@
 import { createToken, verifyToken, bearerToken, timingSafeEqual, REMEMBER_TOKEN_TTL } from './admin/auth.js';
 import { apiAccessOf } from './agent-access.js';
+import { API_KEY_PREFIX, verifyApiKey } from './api-keys.js';
 
 const DEFAULT_TOKEN_TTL_DAYS = 7;
 
@@ -77,6 +78,8 @@ export async function verifyUserToken(request, env) {
   if (!env.TOKEN_SECRET) return null;
   const raw = bearerToken(request);
   if (!raw) return null;
+  // API Key 是查库校验的随机串，不是签名 token
+  if (raw.startsWith(API_KEY_PREFIX)) return verifyApiKey(env, raw);
   const payload = await verifyToken(raw, env.TOKEN_SECRET);
   if (!payload || payload.type !== 'user') return null;
 

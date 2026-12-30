@@ -12,7 +12,7 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 spec = importlib.util.spec_from_file_location(
-    'onimg_agent_under_test', os.path.join(ROOT, 'scripts', 'onimg-agent.py'))
+    'onimg_agent_under_test', os.path.join(ROOT, 'skills', 'onimg', 'scripts', 'onimg-agent.py'))
 agent = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(agent)
 
